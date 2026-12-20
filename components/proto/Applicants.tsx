@@ -12,22 +12,62 @@ export default function Applicants() {
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const pending = useRef<{ id: string } | null>(null); // a "not moving forward" still inside its undo window
   const refresh = useCallback(async () => {
-    try { setList(await listApplicants(load().mineId)); setError(""); }
+    try {
+      const rows = await listApplicants(load().mineId);
+      const held = pending.current?.id;
+      setList(held ? rows.map((x) => (x.id === held ? { ...x, status: "rejected" } : x)) : rows);
+      setError("");
+    }
     catch { setError("We couldn't load applicants just now. Refresh to try again."); }
   }, []);
 
   useEffect(() => {
     refresh();
     window.addEventListener("focus", refresh);
-    return () => { window.removeEventListener("focus", refresh); if (timer.current) clearTimeout(timer.current); };
+    // Leaving the page sends a held "not moving forward" at once rather than dropping it.
+    const flush = () => { const p = pending.current; if (p) { pending.current = null; saveStatus(p.id, "rejected").catch(() => {}); } };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pagehide", flush);
+      if (timer.current) clearTimeout(timer.current);
+      flush();
+    };
   }, [refresh]);
 
   if (!list) return <p className="ct-muted" role={error ? "alert" : undefined}>{error || "Loading…"}</p>;
   const hasMine = list.some((a) => a.mine);
 
+  async function commitRejection() {
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    try { await saveStatus(p.id, "rejected"); } catch { setToast({ text: "That change didn't save. Refresh and try again." }); }
+    await refresh();
+  }
+
   async function setStatus(a: Applicant, to: Status) {
-    const from = a.status;
+    if (timer.current) clearTimeout(timer.current);
+    await commitRejection(); // an earlier "not moving forward" goes out before the next change
+    const first = a.name.split(" ")[0];
+    if (to === "rejected") {
+      // Held for 10 seconds so it can be undone before the applicant hears anything.
+      pending.current = { id: a.id };
+      setList((l) => l && l.map((x) => (x.id === a.id ? { ...x, status: "rejected" } : x)));
+      setToast({
+        text: `Marked not moving forward. Email to ${first} goes out in 10 seconds.`,
+        undo: () => {
+          if (timer.current) clearTimeout(timer.current);
+          pending.current = null;
+          refresh();
+          setToast({ text: "Undone. No email was sent." });
+        },
+      });
+      timer.current = setTimeout(() => { commitRejection(); setToast(null); }, 10000);
+      return;
+    }
     setBusy(a.id);
     try {
       await saveStatus(a.id, to);
@@ -38,15 +78,7 @@ export default function Applicants() {
       return;
     }
     setBusy(null);
-    if (timer.current) clearTimeout(timer.current);
-    const first = a.name.split(" ")[0];
-    setToast({
-      text: to === "rejected" ? `Marked not moving forward. Email to ${first} goes out in 10 seconds.` : `Status set to ${STATUS_LABEL[to]}. Email sent to ${first}.`,
-      undo: to === "rejected" ? async () => {
-        try { await saveStatus(a.id, from); await refresh(); setToast({ text: "Undone. No email was sent." }); }
-        catch { setToast({ text: "Undo didn't save. Refresh and try again." }); }
-      } : undefined,
-    });
+    setToast({ text: `Status set to ${STATUS_LABEL[to]}. Email sent to ${first}.` });
     timer.current = setTimeout(() => setToast(null), 10000);
   }
 

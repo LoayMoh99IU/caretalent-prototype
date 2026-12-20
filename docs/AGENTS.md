@@ -48,6 +48,7 @@ These rules are not optional. If a task conflicts with them, stop and ask Loay.
 2. Run type check, lint, unit tests, database tests and the build before saying a task is done. Run the E2E tests a change affects.
 3. A failing test is reported as failing, with its output. Never skip, weaken or delete a test to get green.
 4. Keep UI changes within design.md §3 tokens and §9 accessibility rules, and run axe on screens you touch.
+5. **Feature loops before every pull request.** `docs/feature-loops.md` lists every loop a person can go through (L1–L14). Before opening or updating a pull request, run `npm run test:loops` and get every loop passing. Have a separate agent, not the one that wrote the change, read the loop list and the changed screens, update `tests/loops/loops.mjs` to match, run it and report; fix what it finds and have it run again. A new feature gets a new loop in the list and in the tests first. The pull request says how many loops passed and anything that couldn't be tested here.
 
 ## 8. Report at the end of every task
 

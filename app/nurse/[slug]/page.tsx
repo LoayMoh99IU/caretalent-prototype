@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NurseShell } from "@/components/proto/Shell";
+import SourceTracker from "@/components/proto/SourceTracker";
 import { HOSPITAL, ROLES, jobPosting, pay, roleBySlug } from "@/lib/demo";
 
 export function generateStaticParams() {
@@ -11,6 +12,7 @@ export default function RolePage({ params }: { params: { slug: string } }) {
   const others = ROLES.filter((o) => o.slug !== r.slug);
   return (
     <NurseShell>
+      <SourceTracker />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jobPosting(r)) }} />
       <article className="ct-role">
         <p className="ct-muted">{HOSPITAL.name} · {HOSPITAL.city}, {HOSPITAL.state}</p>
