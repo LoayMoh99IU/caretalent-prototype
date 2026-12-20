@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BOARDS, Board, MONTH, ROLES, Store, load } from "@/lib/demo";
+import { BOARDS, Board, MONTH, ROLES, load } from "@/lib/demo";
+import { Count, dashboardCounts } from "@/lib/protoDb";
 
 const ROWS: Board[] = [...BOARDS, "Unknown source"];
 
 export default function Dashboard() {
-  const [store, setStore] = useState<Store | null>(null);
-  useEffect(() => setStore(load()), []);
-  const mine = store?.mine;
+  const [counts, setCounts] = useState<Count[]>([]);
+  const [mineSource, setMineSource] = useState<Board | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    setMineSource(load().mineSource);
+    dashboardCounts().then(setCounts).catch(() => setError(true));
+  }, []);
 
   return (
     <>
@@ -22,8 +27,8 @@ export default function Dashboard() {
           const data = MONTH[r.slug];
           const rows = ROWS.map((b) => {
             const [v, a, q] = data[b];
-            const plus = mine && mine.role === r.slug && mine.source === b ? 1 : 0;
-            return { b, v, a: a + plus, q };
+            const c = counts.find((x) => x.role === r.slug && x.source === b);
+            return { b, v, a: a + (c?.applicants ?? 0), q: q + (c?.qualified ?? 0) };
           }).filter((x) => x.b !== "Unknown source" || x.v + x.a > 0);
           const tot = rows.reduce((s, x) => ({ v: s.v + x.v, a: s.a + x.a, q: s.q + x.q }), { v: 0, a: 0, q: 0 });
           const vsBase = tot.q / r.baseline;
@@ -53,7 +58,7 @@ export default function Dashboard() {
         })}
       </div>
       <p className="ct-small ct-muted">
-        &ldquo;Your usual&rdquo; is the hospital&apos;s own monthly count before CareTalent. The pilot target is 2×. Spend per board can be added to show cost per qualified applicant; it&apos;s optional. {mine ? <>Your test application is counted under {mine.source}. </> : null}
+        &ldquo;Your usual&rdquo; is the hospital&apos;s own monthly count before CareTalent. The pilot target is 2×. Spend per board can be added to show cost per qualified applicant; it&apos;s optional. Applications sent from the nurse view are added to the sample month{mineSource ? <>, and yours is counted under {mineSource}</> : null}. {error ? <>We couldn&apos;t load the latest applications, so only the sample month shows. </> : null}
         <Link href="/recruiter/applicants">See applicants</Link>
       </p>
     </>

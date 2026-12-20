@@ -23,14 +23,6 @@ export function Logo() {
   );
 }
 
-export function SampleBanner() {
-  return (
-    <div className="ct-sample" role="note">
-      Prototype with sample data. The hospital, pay and numbers are invented, and nothing you type leaves this browser.
-    </div>
-  );
-}
-
 const NAV = [
   { href: "/recruiter", label: "Dashboard" },
   { href: "/recruiter/review", label: "Role pages" },
@@ -42,7 +34,6 @@ export function RecruiterShell({ active, children }: { active: string; children:
   return (
     <>
       <a className="ct-skip" href="#main">Skip to content</a>
-      <SampleBanner />
       <header className="ct-top">
         <div className="ct-wrap ct-top-row">
           <Logo />
@@ -68,7 +59,6 @@ export function NurseShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <a className="ct-skip" href="#main">Skip to content</a>
-      <SampleBanner />
       <header className="ct-top">
         <div className="ct-wrap ct-top-row">
           <Link href="/nurse" className="ct-hospital">

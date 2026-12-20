@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { HOSPITAL, STATUS_LABEL, Status, Store, load, roleBySlug } from "@/lib/demo";
+import { Applicant, HOSPITAL, STATUS_LABEL, Status, load, roleBySlug } from "@/lib/demo";
+import { getApplication } from "@/lib/protoDb";
 
 const STEPS: { key: Status | "decision"; label: string }[] = [
   { key: "received", label: "Received" },
@@ -17,28 +18,33 @@ function reached(status: Status) {
 }
 
 export default function StatusView() {
-  const [store, setStore] = useState<Store | null>(null);
+  const [mine, setMine] = useState<Applicant | null | undefined>(undefined);
+  const [error, setError] = useState(false);
   useEffect(() => {
-    const read = () => setStore(load());
+    const read = async () => {
+      const id = load().mineId;
+      if (!id) { setMine(null); return; }
+      try { setMine(await getApplication(id)); setError(false); } catch { setError(true); }
+    };
     read();
+    const t = setInterval(read, 8000);
     window.addEventListener("focus", read);
-    window.addEventListener("storage", read);
-    return () => { window.removeEventListener("focus", read); window.removeEventListener("storage", read); };
+    return () => { clearInterval(t); window.removeEventListener("focus", read); };
   }, []);
 
-  if (!store) return <p className="ct-muted">Loading…</p>;
-  const mine = store.mine;
+  if (error && mine === undefined) return <p className="ct-muted" role="alert">We couldn&apos;t load your status just now. Refresh to try again.</p>;
+  if (mine === undefined) return <p className="ct-muted">Loading…</p>;
   if (!mine) {
     return (
       <div className="ct-empty">
-        <h1>No application in this browser yet</h1>
+        <h1>No application yet</h1>
         <p className="ct-muted">Apply to a role first, and your private status page appears here.</p>
         <Link className="ct-btn" href="/nurse/icu-night-rn">Open the ICU Night RN role</Link>
       </div>
     );
   }
   const r = roleBySlug(mine.role);
-  const status = store.statuses[mine.id] ?? mine.status;
+  const status = mine.status;
   const at = reached(status);
 
   return (

@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { Logo, SampleBanner } from "@/components/proto/Shell";
+import { Logo } from "@/components/proto/Shell";
 
 export default function Home() {
   return (
     <>
-      <SampleBanner />
       <header className="ct-top">
         <div className="ct-wrap ct-top-row"><Logo /></div>
       </header>
@@ -13,8 +12,8 @@ export default function Home() {
           <p className="ct-eyebrow">Clickable prototype · Dec 2026</p>
           <h1>Role pages that show nurses the real job, and show hospitals what each job board brings.</h1>
           <p className="ct-lead">
-            Pick a side to try it. What you do on one side shows up on the other in this browser, so you can apply as a
-            nurse and then find yourself in the recruiter&apos;s list.
+            Pick a side to try it. What you do on one side shows up on the other, even on another device, so you can apply
+            as a nurse and then find yourself in the recruiter&apos;s list.
           </p>
         </div>
         <div className="ct-cards">

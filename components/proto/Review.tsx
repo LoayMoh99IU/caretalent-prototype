@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { load, pay, roleBySlug, save } from "@/lib/demo";
+import { resetSamples, saveReview } from "@/lib/protoDb";
 
 const OPEN = [
   { id: "diff", field: "Pay", label: "Night shift differential" },
@@ -17,8 +18,23 @@ export default function Review() {
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [approved, setApproved] = useState(false);
   const [note, setNote] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
   useEffect(() => setApproved(load().approved), []);
   const left = OPEN.filter((o) => !done[o.id]).length;
+
+  async function approve() {
+    setSending(true);
+    setError("");
+    try {
+      await saveReview(r.slug, OPEN.map((o) => ({ id: o.id, label: o.label, value: (values[o.id] ?? "").trim() })), note);
+      save({ approved: true });
+      setApproved(true);
+    } catch {
+      setError("The approval didn't save. Check your connection and try again.");
+    }
+    setSending(false);
+  }
 
   if (approved) {
     return (
@@ -32,7 +48,7 @@ export default function Review() {
         <p className="ct-muted">We&apos;ll email you when it&apos;s live. Nothing goes public until both of you have approved it.</p>
         <div className="ct-row">
           <Link className="ct-btn" href="/nurse/icu-night-rn">Preview as a nurse</Link>
-          <button className="ct-btn ct-ghost" type="button" onClick={() => { save({ approved: false }); setApproved(false); setDone({}); }}>Reset this demo</button>
+          <button className="ct-btn ct-ghost" type="button" onClick={async () => { save({ approved: false, mineId: null, mineSource: null }); setApproved(false); setDone({}); setValues({}); setNote(""); try { await resetSamples(); } catch { /* sample reset is best effort */ } }}>Reset this demo</button>
         </div>
       </div>
     );
@@ -76,9 +92,10 @@ export default function Review() {
             ))}
           </ul>
           <label className="ct-field">Note for the CareTalent reviewer (optional)<textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-          <button type="button" className="ct-btn ct-btn-wide" disabled={left > 0} onClick={() => { save({ approved: true }); setApproved(true); }}>
-            {left > 0 ? `Approve (${left} left to confirm)` : "Approve and send for final OK"}
+          <button type="button" className="ct-btn ct-btn-wide" disabled={left > 0 || sending} onClick={approve}>
+            {left > 0 ? `Approve (${left} left to confirm)` : sending ? "Sending…" : "Approve and send for final OK"}
           </button>
+          {error && <p className="ct-small" role="alert">{error}</p>}
           <p className="ct-small ct-muted">CareTalent never ranks or scores applicants. Your team decides who moves forward.</p>
         </aside>
       </div>
