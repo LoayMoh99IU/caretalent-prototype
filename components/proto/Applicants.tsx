@@ -63,7 +63,7 @@ export default function Applicants() {
           <tbody>
             {list.map((a) => (
               <tr key={a.id} className={a.mine ? "ct-mine" : ""}>
-                <th scope="row">{a.name}{a.mine ? <span className="ct-chip ct-ok ct-ml">You, from the nurse view</span> : null}<div className="ct-small ct-muted">{a.days === 0 ? "Updated today" : `${a.days} day${a.days === 1 ? "" : "s"} since update`}</div></th>
+                <th scope="row">{a.name}{a.mine ? <><span className="ct-chip ct-ok ct-ml">You, from the nurse view</span> <Link href="/nurse/status" className="ct-small">See what the nurse sees</Link></> : null}<div className="ct-small ct-muted">{a.days === 0 ? "Updated today" : `${a.days} day${a.days === 1 ? "" : "s"} since update`}</div></th>
                 <td>{roleBySlug(a.role).title}</td>
                 <td>{a.source}</td>
                 <td>{a.fit === "passed" ? <span className="ct-chip ct-ok">Passed</span> : <span className="ct-chip ct-flag" title={a.flags.join(", ")}>Flagged: {a.flags.join(", ")}</span>}</td>
