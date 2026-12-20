@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
-import { BOARDS, Board, roleBySlug, save } from "@/lib/demo";
+import { FormEvent, useEffect, useState } from "react";
+import { BOARDS, Board, load, roleBySlug, save } from "@/lib/demo";
 import { apply } from "@/lib/protoDb";
 
 type Answers = Record<string, "yes" | "no" | undefined>;
@@ -19,7 +19,9 @@ export default function ApplyFlow({ slug }: { slug: string }) {
   const [license, setLicense] = useState("");
   const [file, setFile] = useState("");
   const [terms, setTerms] = useState(false);
-  const [source, setSource] = useState<Board>("Indeed");
+  const [source, setSource] = useState<Board>("Unknown source");
+  const [tracked, setTracked] = useState<Board | null>(null);
+  useEffect(() => { const b = load().arrivedFrom; if (b) { setSource(b); setTracked(b); } }, []);
   const [errors, setErrors] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
 
@@ -48,7 +50,7 @@ export default function ApplyFlow({ slug }: { slug: string }) {
     const flags = r.fit.filter((f) => f.kind === "soft" && answers[f.id] === "no").map((f) => "No to: " + f.text.replace(/^Do you have |^Can you /, "").replace(/\?$/, ""));
     try {
       const id = await apply({ name: name.trim(), email: email.trim(), phone, license, resumeName: file, role: r.slug, source, flags });
-      save({ mineId: id, mineSource: source });
+      save({ mineId: id, mineSource: source, arrivedFrom: null });
       router.push("/nurse/status");
     } catch {
       setSending(false);
@@ -103,8 +105,10 @@ export default function ApplyFlow({ slug }: { slug: string }) {
             </label>
             <label className="ct-field">For this demo: where did you find this job?
               <select value={source} onChange={(e) => setSource(e.target.value as Board)}>
-                {BOARDS.map((b) => <option key={b}>{b}</option>)}
+                {BOARDS.map((b) => <option key={b} value={b}>{b}</option>)}
+                <option value="Unknown source">I don&apos;t remember</option>
               </select>
+              {tracked ? <span className="ct-small ct-muted">Filled in from the {tracked} link you used.</span> : null}
             </label>
             <label className="ct-check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /> I agree to the candidate terms and privacy notice (sample text in this prototype).</label>
           </div>

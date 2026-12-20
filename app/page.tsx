@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Logo } from "@/components/proto/Shell";
+import MyApplicationLink from "@/components/proto/MyApplicationLink";
 
 export default function Home() {
   return (
     <>
       <header className="ct-top">
-        <div className="ct-wrap ct-top-row"><Logo /></div>
+        <div className="ct-wrap ct-top-row"><Logo /><MyApplicationLink className="ct-nav-link" /></div>
       </header>
       <main id="main" className="ct-wrap ct-main">
         <div className="ct-hero">

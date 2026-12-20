@@ -17,6 +17,17 @@ The earlier prototype (programmatic ads, A/B tests, ad-spend ROI, backed by the 
 
 ---
 
+## Feature-loop tests
+
+`docs/feature-loops.md` lists the 14 loops a person can go through (apply, status round trip, review and approve, tracked links, reset, errors and more). `npm run test:loops` builds the site twice with a stand-in database (`NEXT_PUBLIC_PROTO_DB=local`, and `offline` for the error loop), serves both and runs every loop in a headless browser. The first run on a laptop needs Playwright and its Chromium, installed outside the project's dependencies:
+
+```
+npm i --no-save playwright && npx playwright install chromium
+npm run test:loops
+```
+
+The stand-in database (`lib/protoDbLocal.ts`) follows the same rules as the Supabase functions, so these tests cover the screens; the database functions themselves were checked separately against the demo project.
+
 ## The earlier prototype (`/v1`)
 
 A working prototype of the first three features CareTalent AI described for healthcare employers:

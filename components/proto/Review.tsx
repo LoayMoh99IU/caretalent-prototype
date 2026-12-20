@@ -20,6 +20,21 @@ export default function Review() {
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [resetting, setResetting] = useState(false);
+
+  async function resetDemo() {
+    setResetting(true);
+    setError("");
+    try {
+      await resetSamples();
+    } catch {
+      setResetting(false);
+      setError("The sample applicants couldn't be reset just now. Check your connection and try again.");
+      return;
+    }
+    save({ approved: false, mineId: null, mineSource: null, arrivedFrom: null });
+    setApproved(false); setDone({}); setValues({}); setNote(""); setResetting(false);
+  }
   useEffect(() => setApproved(load().approved), []);
   const left = OPEN.filter((o) => !done[o.id]).length;
 
@@ -48,8 +63,9 @@ export default function Review() {
         <p className="ct-muted">We&apos;ll email you when it&apos;s live. Nothing goes public until both of you have approved it.</p>
         <div className="ct-row">
           <Link className="ct-btn" href="/nurse/icu-night-rn">Preview as a nurse</Link>
-          <button className="ct-btn ct-ghost" type="button" onClick={async () => { save({ approved: false, mineId: null, mineSource: null }); setApproved(false); setDone({}); setValues({}); setNote(""); try { await resetSamples(); } catch { /* sample reset is best effort */ } }}>Reset this demo</button>
+          <button className="ct-btn ct-ghost" type="button" disabled={resetting} onClick={resetDemo}>{resetting ? "Resetting…" : "Reset this demo"}</button>
         </div>
+        {error && <p className="ct-small" role="alert">{error}</p>}
       </div>
     );
   }

@@ -109,6 +109,10 @@ export const ROLES: Role[] = [
 
 export const BOARDS = ["Indeed", "LinkedIn", "PracticeLink", "Careers site"] as const;
 export type Board = (typeof BOARDS)[number] | "Unknown source";
+// The ?src= code each job board's tracked link carries, so an application is credited to it.
+export const BOARD_CODE: Record<(typeof BOARDS)[number], string> = { Indeed: "indeed", LinkedIn: "linkedin", PracticeLink: "practicelink", "Careers site": "careers" };
+export const boardFromCode = (code: string | null): Board | null =>
+  (Object.entries(BOARD_CODE).find(([, c]) => c === code)?.[0] as Board | undefined) ?? null;
 
 // Sample month on CareTalent pages: visits, applicants and qualified applicants by source.
 export const MONTH: Record<string, Record<Board, [number, number, number]>> = {
@@ -178,8 +182,9 @@ export type Store = {
   approved: boolean; // the ICU draft was approved by the recruiter in this browser
   mineId: string | null; // id of the application the visitor sent from the nurse side
   mineSource: Board | null;
+  arrivedFrom: Board | null; // job board whose tracked link brought the visitor here
 };
-const EMPTY: Store = { approved: false, mineId: null, mineSource: null };
+const EMPTY: Store = { approved: false, mineId: null, mineSource: null, arrivedFrom: null };
 
 export function load(): Store {
   if (typeof window === "undefined") return EMPTY;

@@ -15,7 +15,7 @@ export function Mark({ size = 28 }: { size?: number }) {
 
 export function Logo() {
   return (
-    <Link href="/" className="ct-logo" aria-label="CareTalent AI prototype home">
+    <Link href="/" prefetch={false} className="ct-logo" aria-label="CareTalent AI prototype home">
       <Mark />
       <span>
         CareTalent <span className="ct-ai">AI</span>
@@ -50,7 +50,8 @@ export function RecruiterShell({ active, children }: { active: string; children:
       </header>
       <main id="main" className="ct-wrap ct-main">{children}</main>
       <footer className="ct-wrap ct-foot">
-        Recruiter view · <Link href="/nurse">See the nurse view</Link> · Prepared by Loay Mahmoud
+        Recruiter view · <Link href="/nurse">See the nurse view</Link>
+        <MyApplicationLink before=" · " label="Your test application, as the nurse sees it" /> · Prepared by Loay Mahmoud
       </footer>
     </>
   );
@@ -71,10 +72,10 @@ export function NurseShell({ children }: { children: React.ReactNode }) {
       </header>
       <main id="main" className="ct-wrap ct-main ct-narrow">{children}</main>
       <footer className="ct-wrap ct-foot ct-narrow">
-        <span className="ct-powered"><Mark size={18} /> Powered by CareTalent AI</span>
+        <Link href="/" prefetch={false} className="ct-powered"><Mark size={18} /> Powered by CareTalent AI</Link>
         <span>
           <Link href="/recruiter">See the recruiter view</Link>
-          <MyApplicationLink label=" · Your application status" />
+          <MyApplicationLink before=" · " label="Your application status" />
         </span>
       </footer>
     </>
