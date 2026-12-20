@@ -1,7 +1,7 @@
 // Sample data for the clickable prototype used on the customer calls.
 // Everything here is invented: the hospital, the roles, the pay and every number.
-// Nothing is sent to a server; the prototype keeps the visitor's own actions in
-// this browser's localStorage so the nurse and recruiter views can talk to each other.
+// Applications, status changes and page approvals are saved in Supabase
+// (lib/protoDb.ts), so the nurse and recruiter views work across devices.
 
 export const HOSPITAL = {
   name: "Maple Ridge Medical Center",
@@ -161,28 +161,25 @@ export type Applicant = {
   status: Status;
   days: number; // days since last update
   mine?: boolean; // submitted by the visitor on this device
+  sample?: boolean; // one of the invented applicants
 };
 
-export const APPLICANTS: Applicant[] = [
-  { id: "a1", name: "Jordan Ellis", role: "icu-night-rn", source: "PracticeLink", fit: "passed", flags: [], status: "received", days: 1 },
-  { id: "a2", name: "Priya Raman", role: "icu-night-rn", source: "Indeed", fit: "flagged", flags: ["No ACLS yet"], status: "received", days: 2 },
-  { id: "a3", name: "Marcus Webb", role: "icu-night-rn", source: "Careers site", fit: "passed", flags: [], status: "qualified", days: 0 },
-  { id: "a4", name: "Ana Torres", role: "ed-rn", source: "Indeed", fit: "passed", flags: [], status: "interview", days: 3 },
-  { id: "a5", name: "Sam Okafor", role: "med-surg-night-rn", source: "Indeed", fit: "flagged", flags: ["Days only"], status: "received", days: 6 },
-];
+// The invented applicants are seeded in Supabase (0006_role_pages_prototype.sql).
 
 export const roleBySlug = (slug: string) => ROLES.find((r) => r.slug === slug) ?? ROLES[0];
 export const pay = (r: Role) => `$${r.payMin} to $${r.payMax} an hour`;
 
-// ---- this browser's prototype state -------------------------------------
+// ---- what this browser remembers ------------------------------------------
+// The applications themselves are saved in Supabase (lib/protoDb.ts). This browser
+// only remembers which application is yours and whether you approved the ICU draft.
 
-const KEY = "ct-proto-v2";
+const KEY = "ct-proto-v3";
 export type Store = {
-  approved: boolean; // the ICU draft was approved by the recruiter
-  mine: Applicant | null; // the application the visitor made on the nurse side
-  statuses: Record<string, Status>;
+  approved: boolean; // the ICU draft was approved by the recruiter in this browser
+  mineId: string | null; // id of the application the visitor sent from the nurse side
+  mineSource: Board | null;
 };
-const EMPTY: Store = { approved: false, mine: null, statuses: {} };
+const EMPTY: Store = { approved: false, mineId: null, mineSource: null };
 
 export function load(): Store {
   if (typeof window === "undefined") return EMPTY;

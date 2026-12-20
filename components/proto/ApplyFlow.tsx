@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { BOARDS, Board, roleBySlug, save } from "@/lib/demo";
+import { apply } from "@/lib/protoDb";
 
 type Answers = Record<string, "yes" | "no" | undefined>;
 
@@ -33,7 +34,7 @@ export default function ApplyFlow({ slug }: { slug: string }) {
     setStep(step + 1);
   }
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     const errs: string[] = [];
     if (!name.trim()) errs.push("Enter your full name.");
@@ -45,11 +46,14 @@ export default function ApplyFlow({ slug }: { slug: string }) {
     if (errs.length) return;
     setSending(true);
     const flags = r.fit.filter((f) => f.kind === "soft" && answers[f.id] === "no").map((f) => "No to: " + f.text.replace(/^Do you have |^Can you /, "").replace(/\?$/, ""));
-    save({
-      mine: { id: "mine", name: name.trim(), role: r.slug, source, fit: flags.length ? "flagged" : "passed", flags, status: "received", days: 0, mine: true },
-      statuses: {},
-    });
-    router.push("/nurse/status");
+    try {
+      const id = await apply({ name: name.trim(), email: email.trim(), phone, license, resumeName: file, role: r.slug, source, flags });
+      save({ mineId: id, mineSource: source });
+      router.push("/nurse/status");
+    } catch {
+      setSending(false);
+      setErrors(["We couldn't send your application just now. Check your connection and try again."]);
+    }
   }
 
   return (
@@ -108,7 +112,7 @@ export default function ApplyFlow({ slug }: { slug: string }) {
             <button type="submit" className="ct-btn" disabled={sending}>{sending ? "Sending…" : "Send application"}</button>
             <button type="button" className="ct-link" onClick={() => setStep(step - 1)}>Back</button>
           </div>
-          <p className="ct-small ct-muted">In the prototype nothing is uploaded or sent. Your answers stay in this browser.</p>
+          <p className="ct-small ct-muted">Your resume file isn&apos;t uploaded in this prototype; only its name is saved.</p>
         </form>
       )}
     </div>

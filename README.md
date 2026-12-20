@@ -5,7 +5,9 @@ A clickable prototype for the CareTalent AI customer calls (Dec 2026), built fro
 - **Nurse view** (`/nurse`): a mobile role page that shows the real job (pay, shift, ratio, team, a shift on the unit, the interview steps), fit questions where only the license blocks, a 3-minute apply with no account, and a private status page with interview prep.
 - **Recruiter view** (`/recruiter`): qualified applicants per role by job board against the hospital's usual monthly count, an AI-drafted role page that can't be approved while any "To confirm" item remains, an applicant list with status changes (emails are simulated, with a 10-second undo for rejections), and a tracked link per job board.
 
-Everything uses invented sample data in `lib/demo.ts`. The two views share state through the browser's localStorage, so you can apply as a nurse and then find yourself in the recruiter's list. Nothing is sent to a server, and this version does not read or write the Supabase demo project.
+The hospital, roles, pay and monthly numbers are invented sample data in `lib/demo.ts`. Applications, status changes and page approvals are saved in the Supabase demo project (`supabase/migrations/0006_role_pages_prototype.sql`, called from `lib/protoDb.ts`), so you can apply as a nurse on your phone and find yourself in the recruiter's list on a laptop. The browser only remembers which application is yours and whether you approved the ICU draft.
+
+The tables have row level security with no policies; the browser reaches them only through database functions, and none of those returns an applicant's email, phone or license number. The recruiter view has no sign-in yet, so anyone with the link can see applicant names, roles and statuses. Use test data only.
 
 The earlier prototype (programmatic ads, A/B tests, ad-spend ROI, backed by the Supabase demo project) is still at `/v1`, and everything below describes it.
 

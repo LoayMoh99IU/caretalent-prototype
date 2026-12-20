@@ -1,29 +1,51 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { APPLICANTS, Applicant, NEXT, STATUS_LABEL, Status, Store, load, roleBySlug, save } from "@/lib/demo";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Applicant, NEXT, STATUS_LABEL, Status, load, roleBySlug } from "@/lib/demo";
+import { listApplicants, setStatus as saveStatus } from "@/lib/protoDb";
 
 export default function Applicants() {
-  const [store, setStore] = useState<Store | null>(null);
+  const [list, setList] = useState<Applicant[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => setStore(load()), []);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  if (!store) return <p className="ct-muted">Loading…</p>;
 
-  const list: Applicant[] = [...(store.mine ? [store.mine] : []), ...APPLICANTS];
-  const statusOf = (a: Applicant) => store.statuses[a.id] ?? a.status;
+  const refresh = useCallback(async () => {
+    try { setList(await listApplicants(load().mineId)); setError(""); }
+    catch { setError("We couldn't load applicants just now. Refresh to try again."); }
+  }, []);
 
-  function setStatus(a: Applicant, to: Status) {
-    const from = statusOf(a);
-    const next = save({ statuses: { ...store!.statuses, [a.id]: to } });
-    setStore(next);
+  useEffect(() => {
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { window.removeEventListener("focus", refresh); if (timer.current) clearTimeout(timer.current); };
+  }, [refresh]);
+
+  if (!list) return <p className="ct-muted" role={error ? "alert" : undefined}>{error || "Loading…"}</p>;
+  const hasMine = list.some((a) => a.mine);
+
+  async function setStatus(a: Applicant, to: Status) {
+    const from = a.status;
+    setBusy(a.id);
+    try {
+      await saveStatus(a.id, to);
+      await refresh();
+    } catch {
+      setBusy(null);
+      setToast({ text: "That change didn't save. Refresh and try again." });
+      return;
+    }
+    setBusy(null);
     if (timer.current) clearTimeout(timer.current);
     const first = a.name.split(" ")[0];
     setToast({
       text: to === "rejected" ? `Marked not moving forward. Email to ${first} goes out in 10 seconds.` : `Status set to ${STATUS_LABEL[to]}. Email sent to ${first}.`,
-      undo: to === "rejected" ? () => { setStore(save({ statuses: { ...next.statuses, [a.id]: from } })); setToast({ text: "Undone. No email was sent." }); } : undefined,
+      undo: to === "rejected" ? async () => {
+        try { await saveStatus(a.id, from); await refresh(); setToast({ text: "Undone. No email was sent." }); }
+        catch { setToast({ text: "Undo didn't save. Refresh and try again." }); }
+      } : undefined,
     });
     timer.current = setTimeout(() => setToast(null), 10000);
   }
@@ -34,33 +56,31 @@ export default function Applicants() {
         <h1>Applicants</h1>
         <p className="ct-lead">Every status change emails the applicant, so nobody is left wondering. Fit flags are only prompts for your team; nothing is scored by AI.</p>
       </div>
+      {error && <p className="ct-small ct-muted" role="alert">{error}</p>}
       <div className="ct-tablewrap ct-card">
         <table className="ct-table ct-left">
           <thead><tr><th scope="col">Applicant</th><th scope="col">Role</th><th scope="col">Source</th><th scope="col">Fit</th><th scope="col">Status</th><th scope="col">Change status</th></tr></thead>
           <tbody>
-            {list.map((a) => {
-              const s = statusOf(a);
-              return (
-                <tr key={a.id} className={a.mine ? "ct-mine" : ""}>
-                  <th scope="row">{a.name}{a.mine ? <span className="ct-chip ct-ok ct-ml">You, from the nurse view</span> : null}<div className="ct-small ct-muted">{a.days === 0 ? "Updated today" : `${a.days} day${a.days === 1 ? "" : "s"} since update`}</div></th>
-                  <td>{roleBySlug(a.role).title}</td>
-                  <td>{a.source}</td>
-                  <td>{a.fit === "passed" ? <span className="ct-chip ct-ok">Passed</span> : <span className="ct-chip ct-flag" title={a.flags.join(", ")}>Flagged: {a.flags.join(", ")}</span>}</td>
-                  <td>{STATUS_LABEL[s]}</td>
-                  <td>
-                    <div className="ct-row">
-                      {NEXT[s].length === 0 ? <span className="ct-muted">Done</span> : NEXT[s].map((to) => (
-                        <button key={to} type="button" className={`ct-btn ct-small ${to === "rejected" ? "ct-ghost" : ""}`} onClick={() => setStatus(a, to)}>{to === "rejected" ? "Not moving forward" : STATUS_LABEL[to]}</button>
-                      ))}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+            {list.map((a) => (
+              <tr key={a.id} className={a.mine ? "ct-mine" : ""}>
+                <th scope="row">{a.name}{a.mine ? <span className="ct-chip ct-ok ct-ml">You, from the nurse view</span> : null}<div className="ct-small ct-muted">{a.days === 0 ? "Updated today" : `${a.days} day${a.days === 1 ? "" : "s"} since update`}</div></th>
+                <td>{roleBySlug(a.role).title}</td>
+                <td>{a.source}</td>
+                <td>{a.fit === "passed" ? <span className="ct-chip ct-ok">Passed</span> : <span className="ct-chip ct-flag" title={a.flags.join(", ")}>Flagged: {a.flags.join(", ")}</span>}</td>
+                <td>{STATUS_LABEL[a.status]}</td>
+                <td>
+                  <div className="ct-row">
+                    {NEXT[a.status].length === 0 ? <span className="ct-muted">Done</span> : NEXT[a.status].map((to) => (
+                      <button key={to} type="button" disabled={busy === a.id} className={`ct-btn ct-small ${to === "rejected" ? "ct-ghost" : ""}`} onClick={() => setStatus(a, to)}>{to === "rejected" ? "Not moving forward" : STATUS_LABEL[to]}</button>
+                    ))}
+                  </div>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
-      {!store.mine && <p className="ct-small ct-muted">Tip: <Link href="/nurse/icu-night-rn">apply as a nurse</Link> and you&apos;ll appear at the top of this list.</p>}
+      {!hasMine && <p className="ct-small ct-muted">Tip: <Link href="/nurse/icu-night-rn">apply as a nurse</Link> and you&apos;ll appear at the top of this list.</p>}
       <div className="ct-toast" role="status" aria-live="polite">
         {toast ? <><span>{toast.text}</span>{toast.undo ? <button type="button" className="ct-link" onClick={toast.undo}>Undo</button> : null}</> : null}
       </div>
