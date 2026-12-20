@@ -1,5 +1,22 @@
 # CareTalent AI Prototype
 
+A clickable prototype for the CareTalent AI customer calls (Dec 2026), built from the approved Product Brief v2 in `docs/`.
+
+- **Nurse view** (`/nurse`): a mobile role page that shows the real job (pay, shift, ratio, team, a shift on the unit, the interview steps), fit questions where only the license blocks, a 3-minute apply with no account, and a private status page with interview prep.
+- **Recruiter view** (`/recruiter`): qualified applicants per role by job board against the hospital's usual monthly count, an AI-drafted role page that can't be approved while any "To confirm" item remains, an applicant list with status changes (emails are simulated, with a 10-second undo for rejections), and a tracked link per job board.
+
+Everything uses invented sample data in `lib/demo.ts`. The two views share state through the browser's localStorage, so you can apply as a nurse and then find yourself in the recruiter's list. Nothing is sent to a server, and this version does not read or write the Supabase demo project.
+
+The earlier prototype (programmatic ads, A/B tests, ad-spend ROI, backed by the Supabase demo project) is still at `/v1`, and everything below describes it.
+
+## Project docs
+
+`docs/product-brief.md`, `docs/discovery-log.md`, `docs/design.md`, `docs/plan.md` and `docs/AGENTS.md` are the approved project context. This prototype is the P0 "mockup before building" step in `docs/plan.md`; the real app is built only after the Jan 12 build decision.
+
+---
+
+## The earlier prototype (`/v1`)
+
 A working prototype of the first three features CareTalent AI described for healthcare employers:
 
 1. **Smart job ads**: post one job to many boards, track which boards send qualified clinicians (not just clicks), and move budget toward them.

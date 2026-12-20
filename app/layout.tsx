@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./proto.css";
 
 export const metadata: Metadata = {
-  title: "CareTalent AI Prototype",
-  description: "Prototype: smart job ads, hiring dashboards, A/B tests and ad-spend ROI for healthcare employers.",
+  title: "CareTalent AI prototype: role pages for nurse hiring",
+  description: "Clickable prototype with sample data: role pages that show nurses the real job, and qualified applicants per role by job board.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
