@@ -1,80 +1,49 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import AdsView from "@/components/AdsView";
-import DashboardView from "@/components/DashboardView";
-import AbTestView from "@/components/AbTestView";
-import RoiView from "@/components/RoiView";
-import CandidateView from "@/components/CandidateView";
-import Tooltip from "@/components/Tooltip";
-import { useCareTalentData } from "@/lib/useData";
-
-const VIEWS = [
-  { id: "ads", label: "More applicants" },
-  { id: "apply", label: "Candidate quick apply" },
-  { id: "abtest", label: "Ad A/B test" },
-  { id: "dashboard", label: "Hiring dashboard" },
-  { id: "roi", label: "Ad spend ROI" },
-] as const;
-type ViewId = (typeof VIEWS)[number]["id"];
+import Link from "next/link";
+import { Logo, SampleBanner } from "@/components/proto/Shell";
 
 export default function Home() {
-  const data = useCareTalentData();
-  const [view, setView] = useState<ViewId>("ads");
-
-  useEffect(() => {
-    const read = () => {
-      const h = window.location.hash.slice(1);
-      setView((VIEWS.find((v) => v.id === h)?.id ?? "ads") as ViewId);
-    };
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, []);
-
   return (
     <>
-      <header className="top">
-        <div className="wrap">
-          <div className="top-row">
-            <div className="brand">
-              <span className="mark" aria-hidden="true">
-                <svg viewBox="0 0 16 16" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round">
-                  <circle cx="8" cy="4.6" r="1.9" fill="#fff" stroke="none" />
-                  <path d="M3.5 8.5c1.6 1.2 3 1.6 4.5 1.6s2.9-.4 4.5-1.6M8 10.2v3.6" />
-                </svg>
-              </span>
-              <span>CareTalent <span className="ai">AI</span></span>
-            </div>
-            <div className="employer">
-              For employers · <b>Riverside Health System</b> <span className="pill">Sample data</span>{" "}
-              <span className={`pill ${data.live ? "live" : ""}`}>{data.live ? "Live" : data.loading ? "Connecting…" : "Saved"}</span>
-            </div>
-          </div>
-          <nav className="tabs" role="tablist" aria-label="Sections">
-            {VIEWS.map((v) => (
-              <button key={v.id} className="tab" role="tab" aria-selected={view === v.id}
-                onClick={() => { window.location.hash = v.id; }}>{v.label}{v.id === "roi" ? <span className="later">later</span> : null}</button>
-            ))}
-          </nav>
-        </div>
+      <SampleBanner />
+      <header className="ct-top">
+        <div className="ct-wrap ct-top-row"><Logo /></div>
       </header>
-
-      <main className="wrap">
-        {data.error ? <div className="banner">{data.error}</div> : null}
-        {data.loading ? <p className="skeleton">Loading…</p> : (
-          <>
-            {view === "ads" && <AdsView boards={data.boards} roles={data.roles} jobs={data.jobs} totals={data.totals} activity={data.activity} refresh={data.refresh} />}
-            {view === "apply" && <CandidateView boards={data.boards} roles={data.roles} jobs={data.jobs} refresh={data.refresh} />}
-            {view === "dashboard" && <DashboardView boards={data.boards} roles={data.roles} monthly={data.monthly} />}
-            {view === "abtest" && <AbTestView ab={data.ab} />}
-            {view === "roi" && <RoiView boards={data.boards} monthly={data.monthly} />}
-          </>
-        )}
+      <main id="main" className="ct-wrap ct-main">
+        <div className="ct-hero">
+          <p className="ct-eyebrow">Clickable prototype · Dec 2026</p>
+          <h1>Role pages that show nurses the real job, and show hospitals what each job board brings.</h1>
+          <p className="ct-lead">
+            Pick a side to try it. What you do on one side shows up on the other in this browser, so you can apply as a
+            nurse and then find yourself in the recruiter&apos;s list.
+          </p>
+        </div>
+        <div className="ct-cards">
+          <Link href="/nurse/icu-night-rn" className="ct-card ct-entry">
+            <span className="ct-eyebrow">For nurses</span>
+            <h2>Read an ICU Night RN role page and apply</h2>
+            <p>Pay, shift, ratios and a real night on the unit, then a 3-minute apply with no account.</p>
+            <span className="ct-go">Open the role page →</span>
+          </Link>
+          <Link href="/recruiter" className="ct-card ct-entry">
+            <span className="ct-eyebrow">For hospital recruiters</span>
+            <h2>Review a page, work applicants and see results</h2>
+            <p>Approve the AI draft, change applicant statuses, and see qualified applicants per role by job board.</p>
+            <span className="ct-go">Open the recruiter view →</span>
+          </Link>
+        </div>
+        <section className="ct-card ct-ask" aria-labelledby="ask">
+          <h2 id="ask">On a customer call, ask them to rank</h2>
+          <ol>
+            <li>Reviewing an AI-drafted role page before it goes live</li>
+            <li>The nurse&apos;s phone view of the role page</li>
+            <li>Qualified applicants per role, by job board</li>
+          </ol>
+          <p className="ct-muted">Which would they want first, and what would stop them using it?</p>
+        </section>
+        <p className="ct-muted ct-small">
+          The earlier prototype (programmatic ads, A/B tests, ad-spend ROI) is still at <Link href="/v1">/v1</Link>.
+        </p>
       </main>
-
-      <footer className="wrap">Prototype for CareTalent AI with sample data. Channel results are simulated; in the product they come from the programmatic partner (such as Joveo) and the employer&apos;s applicant tracking system. Prepared by Loay Mahmoud.</footer>
-      <Tooltip />
     </>
   );
 }
