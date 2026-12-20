@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HOSPITAL } from "@/lib/demo";
+import MyApplicationLink from "./MyApplicationLink";
 
 export function Mark({ size = 28 }: { size?: number }) {
   return (
@@ -65,6 +66,7 @@ export function NurseShell({ children }: { children: React.ReactNode }) {
             <span className="ct-hlogo" aria-hidden="true">MR</span>
             <span>{HOSPITAL.name} Careers</span>
           </Link>
+          <MyApplicationLink className="ct-nav-link" />
         </div>
       </header>
       <main id="main" className="ct-wrap ct-main ct-narrow">{children}</main>
@@ -72,6 +74,7 @@ export function NurseShell({ children }: { children: React.ReactNode }) {
         <span className="ct-powered"><Mark size={18} /> Powered by CareTalent AI</span>
         <span>
           <Link href="/recruiter">See the recruiter view</Link>
+          <MyApplicationLink label=" · Your application status" />
         </span>
       </footer>
     </>
