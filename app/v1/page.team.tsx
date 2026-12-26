@@ -8,6 +8,7 @@ import AbTestView from "@/components/AbTestView";
 import RoiView from "@/components/RoiView";
 import CandidateView from "@/components/CandidateView";
 import Tooltip from "@/components/Tooltip";
+import { LogoImage } from "@/components/proto/Shell";
 import { useCareTalentData } from "@/lib/useData";
 
 const VIEWS = [
@@ -39,13 +40,7 @@ export default function Home() {
         <div className="wrap">
           <div className="top-row">
             <Link href="/" prefetch={false} className="brand" aria-label="Back to the current CareTalent AI prototype" style={{ color: "inherit", textDecoration: "none" }}>
-              <span className="mark" aria-hidden="true">
-                <svg viewBox="0 0 16 16" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round">
-                  <circle cx="8" cy="4.6" r="1.9" fill="#fff" stroke="none" />
-                  <path d="M3.5 8.5c1.6 1.2 3 1.6 4.5 1.6s2.9-.4 4.5-1.6M8 10.2v3.6" />
-                </svg>
-              </span>
-              <span>CareTalent <span className="ai">AI</span></span>
+              <LogoImage alt="" />
             </Link>
             <div className="employer">
               For employers · <b>Riverside Health System</b> <span className="pill">Sample data</span>{" "}
@@ -61,7 +56,7 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="wrap">
+      <main id="main" className="wrap">
         {data.error ? <div className="banner">{data.error}</div> : null}
         {data.loading ? <p className="skeleton">Loading…</p> : (
           <>

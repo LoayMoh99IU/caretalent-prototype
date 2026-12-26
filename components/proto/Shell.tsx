@@ -2,24 +2,16 @@ import Link from "next/link";
 import { HOSPITAL } from "@/lib/demo";
 import MyApplicationLink from "./MyApplicationLink";
 
-export function Mark({ size = 28 }: { size?: number }) {
-  return (
-    <span className="ct-mark" style={{ width: size, height: size }} aria-hidden="true">
-      <svg viewBox="0 0 16 16" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round">
-        <circle cx="8" cy="4.6" r="1.9" fill="#fff" stroke="none" />
-        <path d="M3.5 8.5c1.6 1.2 3 1.6 4.5 1.6s2.9-.4 4.5-1.6M8 10.2v3.6" />
-      </svg>
-    </span>
-  );
+// The horizontal logo from the brand guidelines. Keep it 120 px wide or more, never recolored or redrawn.
+export function LogoImage({ width = 144, alt = "CareTalent AI" }: { width?: number; alt?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className="ct-logo-img" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/caretalent-logo.png`} width={width} height={Math.round((width * 128) / 560)} alt={alt} />;
 }
 
 export function Logo() {
   return (
     <Link href="/" prefetch={false} className="ct-logo" aria-label="CareTalent AI prototype home">
-      <Mark />
-      <span>
-        CareTalent <span className="ct-ai">AI</span>
-      </span>
+      <LogoImage alt="" />
     </Link>
   );
 }
@@ -34,7 +26,6 @@ const NAV = [
 export function RecruiterShell({ active, children }: { active: string; children: React.ReactNode }) {
   return (
     <>
-      <a className="ct-skip" href="#main">Skip to content</a>
       <header className="ct-top">
         <div className="ct-wrap ct-top-row">
           <Logo />
@@ -57,10 +48,10 @@ export function RecruiterShell({ active, children }: { active: string; children:
   );
 }
 
+// Nurses only ever see their own side: nothing here links to the recruiter view or the start page.
 export function NurseShell({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <a className="ct-skip" href="#main">Skip to content</a>
       <header className="ct-top">
         <div className="ct-wrap ct-top-row">
           <Link href="/nurse" className="ct-hospital">
@@ -72,11 +63,8 @@ export function NurseShell({ children }: { children: React.ReactNode }) {
       </header>
       <main id="main" className="ct-wrap ct-main ct-narrow">{children}</main>
       <footer className="ct-wrap ct-foot ct-narrow">
-        <Link href="/" prefetch={false} className="ct-powered"><Mark size={18} /> Powered by CareTalent AI</Link>
-        <span>
-          <Link href="/recruiter">See the recruiter view</Link>
-          <MyApplicationLink before=" · " label="Your application status" />
-        </span>
+        <span className="ct-powered">Powered by <LogoImage width={120} /></span>
+        <MyApplicationLink label="Your application status" />
       </footer>
     </>
   );

@@ -2,14 +2,21 @@
 
 A clickable prototype for the CareTalent AI customer calls (Dec 2026), built from the approved Product Brief v2 in `docs/`.
 
+It's published as two sites from one codebase:
+
+- **The nurse site**, at the main address: what a nurse gets. It has no recruiter pages, so typing `/recruiter` shows the not-found page.
+- **The team's copy**, under `/team`: the start page, both views and the earlier prototype. Keep this address inside the team.
+
+What's in them:
+
 - **Nurse view** (`/nurse`): a mobile role page that shows the real job (pay, shift, ratio, team, a shift on the unit, the interview steps), fit questions where only the license blocks, a 3-minute apply with no account, and a private status page with interview prep.
-- **Recruiter view** (`/recruiter`): qualified applicants per role by job board against the hospital's usual monthly count, an AI-drafted role page that can't be approved while any "To confirm" item remains, an applicant list with status changes (emails are simulated, with a 10-second undo for rejections), and a tracked link per job board.
+- **Recruiter view** (`/team/recruiter`): qualified applicants per role by job board against the hospital's usual monthly count, an AI-drafted role page that can't be approved while any "To confirm" item remains, an applicant list with status changes (emails are simulated, with a 10-second undo for rejections), and a tracked link per job board.
 
 The hospital, roles, pay and monthly numbers are invented sample data in `lib/demo.ts`. Applications, status changes and page approvals are saved in the Supabase demo project (`supabase/migrations/0006_role_pages_prototype.sql`, called from `lib/protoDb.ts`), so you can apply as a nurse on your phone and find yourself in the recruiter's list on a laptop. The browser only remembers which application is yours and whether you approved the ICU draft.
 
-The tables have row level security with no policies; the browser reaches them only through database functions, and none of those returns an applicant's email, phone or license number. The recruiter view has no sign-in yet, so anyone with the link can see applicant names, roles and statuses. Use test data only.
+The tables have row level security with no policies; the browser reaches them only through database functions, and none of those returns an applicant's email, phone or license number. The recruiter view has no sign-in yet: it isn't on the nurse site, but anyone who has or guesses the `/team` address can see applicant names, roles and statuses. Use test data only.
 
-The earlier prototype (programmatic ads, A/B tests, ad-spend ROI, backed by the Supabase demo project) is still at `/v1`, and everything below describes it.
+The earlier prototype (programmatic ads, A/B tests, ad-spend ROI, backed by the Supabase demo project) is still at `/team/v1`, and everything below describes it.
 
 ## Project docs
 
@@ -19,7 +26,7 @@ The earlier prototype (programmatic ads, A/B tests, ad-spend ROI, backed by the 
 
 ## Feature-loop tests
 
-`docs/feature-loops.md` lists the 14 loops a person can go through (apply, status round trip, review and approve, tracked links, reset, errors and more). `npm run test:loops` builds the site twice with a stand-in database (`NEXT_PUBLIC_PROTO_DB=local`, and `offline` for the error loop), serves both and runs every loop in a headless browser. The first run on a laptop needs Playwright and its Chromium, installed outside the project's dependencies:
+`docs/feature-loops.md` lists the 17 loops: what a person can go through (apply, status round trip, review and approve, tracked links, reset, errors and more), plus checks that the nurse site holds nothing of the recruiter view, that "Skip to content" works and stays hidden until it's needed, and that every screen follows the brand. `npm run test:loops` builds both sites as they're published, twice (with a stand-in database, `NEXT_PUBLIC_PROTO_DB=local`, and `offline` for the error loop), serves them and runs every loop in a headless browser. The first run on a laptop needs Playwright and its Chromium, installed outside the project's dependencies:
 
 ```
 npm i --no-save playwright && npx playwright install chromium
@@ -28,7 +35,7 @@ npm run test:loops
 
 The stand-in database (`lib/protoDbLocal.ts`) follows the same rules as the Supabase functions, so these tests cover the screens; the database functions themselves were checked separately against the demo project.
 
-## The earlier prototype (`/v1`)
+## The earlier prototype (`/team/v1`)
 
 A working prototype of the first three features CareTalent AI described for healthcare employers:
 
@@ -84,14 +91,15 @@ A two-proportion z-test on apply rate (applications ÷ views), with the sample s
 
 ```bash
 npm install
-npm run dev
+npm run dev          # everything, for the team
+npm run build:site   # both sites into out/, the way they're published
 ```
 
 It connects to the demo Supabase project by default. To use your own, copy `.env.example` to `.env.local`, then run the SQL files in `supabase/migrations` in order (Supabase dashboard → SQL editor).
 
 ## Deploy
 
-Pushing to `main` builds the static site and publishes it to GitHub Pages (`.github/workflows/deploy.yml`). In the repo's **Settings → Pages**, set **Source** to **GitHub Actions** once.
+Pushing to `main` builds both sites (`npm run build:site`) and publishes them to GitHub Pages (`.github/workflows/deploy.yml`). In the repo's **Settings → Pages**, set **Source** to **GitHub Actions** once.
 
 `public/standalone.html` is the earlier single-file version that saves to the browser instead of a database.
 

@@ -80,7 +80,6 @@ export default function StatusView() {
         <h3>What to bring</h3>
         <p>Your license number, BLS and ACLS cards, and two references with phone numbers.</p>
       </section>
-      <p className="ct-small ct-muted">Try it: open the <Link href="/recruiter/applicants">recruiter view</Link>, change your status, then come back here.</p>
     </div>
   );
 }

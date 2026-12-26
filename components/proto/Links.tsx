@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { BOARDS, BOARD_CODE, ROLES } from "@/lib/demo";
 
-const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+// Board links go to the nurse site, which is published apart from the team's copy (scripts/build-site.sh).
+const NURSE_SITE = process.env.NEXT_PUBLIC_NURSE_SITE ?? process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export default function Links() {
   const [copied, setCopied] = useState("");
@@ -24,7 +25,7 @@ export default function Links() {
             <h2 id={`l-${r.slug}`}>{r.title}</h2>
             <ul className="ct-links">
               {BOARDS.map((b) => {
-                const path = `${BASE}/nurse/${r.slug}?src=${BOARD_CODE[b]}`;
+                const path = `${NURSE_SITE}/nurse/${r.slug}?src=${BOARD_CODE[b]}`;
                 const url = origin + path;
                 return (
                   <li key={b}>
