@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:site": "bash scripts/build-site.sh",
     "start": "next start",
     "lint": "next lint",
     "test:loops": "bash tests/loops/run.sh"

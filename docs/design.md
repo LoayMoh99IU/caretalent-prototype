@@ -19,7 +19,8 @@ v2, Dec 20, 2026. Follows `product-brief.md` (v2) and `discovery-log.md` (Q1–1
   - The horizontal logo goes in the app header, at 120 px wide or more. Below 120 px, use the mark alone, at 24 px or more.
   - On dark fills, use the all-white logo. Never recolor, stretch, add effects, or place the full-color mark on teal, blue or violet.
   - Clear space on every side is at least the height of the "C".
-- **Role pages:** the **hospital's** logo and name lead. CareTalent appears only as a "Powered by CareTalent AI" footer with the mark (Q42).
+- **Role pages:** the **hospital's** logo and name lead. CareTalent appears only as a "Powered by" footer with the horizontal logo at 120 px (Q42). The mark is never set beside "CareTalent AI" typed in another font.
+- **Files:** `public/caretalent-logo.png` is the full-color horizontal logo from the brand guidelines document, and `app/icon.png` (browser tab icon) is its mark. Swap in the SVGs from Stephanie's Logos folder when they're at hand.
 - **Imagery:** flat brand illustrations, never stock photos. Use them in empty states and on the marketing-facing admin login only. Role pages show the hospital's logo, and the recruiter may drop in a unit photo later (TBD, v1.1).
 - **Voice:** plain, honest and second person. The nurse side doesn't use "recruiting" hype. Sentence case for headings and buttons.
 
@@ -57,19 +58,19 @@ Status never relies on color alone. Each has an icon and a word.
 
 ### 3.2 Type
 
-**Geist** for everything (Google Fonts), with **Arial** as the fallback in emails. Geist Mono only for codes, tracked-link URLs and small uppercase eyebrow labels.
+**Geist** for everything (Google Fonts), with **Arial** as the fallback. Geist Mono only for codes, table figures, tracked-link URLs and small uppercase labels.
 
 | Token | Size / line | Weight |
 |---|---|---|
 | `display` | 48 / 52 | 600 (admin login only) |
 | `h1` | 36 / 42 | 600 (desktop); 28 / 34 on phones |
-| `h2` | 28 / 34 | 600; 22 / 28 on phones |
+| `h2` | 28 / 34 | 600; 20 / 28 on phones and in cards |
 | `h3` | 20 / 28 | 600 |
 | `body` | 16 / 24 | 400 |
 | `small` | 14 / 20 | 400 |
 | `caption` | 12 / 16 | 500 |
 
-The phone sizes for h1 and h2 are proposed, because the guide gives desktop sizes only.
+The phone size for h1 is proposed, because the guide gives desktop sizes only. Section headings (h2) step down to the guide's Heading 3 size, 20 / 28, on phones and inside cards. Small headings inside a card use the body size, 16 / 24, at 600.
 
 ### 3.3 Shape, spacing, elevation
 
@@ -109,6 +110,8 @@ CareTalent admin (login + 2FA) /admin
 ```
 
 Switched off in the MVP: `/feeds/{hospital}.xml`, the pixel slot and the spend CSV import. Their routes exist behind feature flags (`plan.md` §2).
+
+**The prototype is published as two sites** (`scripts/build-site.sh`). Nurses get the main address: role pages, apply and status, with no link to the recruiter side and no recruiter pages in the build. The team's copy, with the start page, both views and `/v1`, is under `/team`. Nurse pages look the same in both and never link to the recruiter view.
 
 ## 5. User journeys
 
@@ -191,7 +194,7 @@ Button (primary, secondary outline, ghost, danger), Input, Textarea, Select, Rad
 - Contrast as in §3.1. Teal (#00B4A6) and bright logo teal never carry text on white.
 - Real `<button>`, `<a>`, `<label>` and `<input>`. Every field has a visible label, and errors are tied to their field with `aria-describedby`.
 - A visible focus ring: 2 px `--ct-primary` plus a 2 px white offset.
-- "Skip to content" on every page, and one `h1` per page.
+- "Skip to content" on every page, hidden until someone presses Tab, and one `h1` per page.
 - Status changes announced through `aria-live="polite"`.
 - Movement respects `prefers-reduced-motion`.
 - The resume upload works without drag and drop.

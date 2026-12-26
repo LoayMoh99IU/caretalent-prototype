@@ -1,8 +1,15 @@
 import Link from "next/link";
 import { Logo } from "@/components/proto/Shell";
 import MyApplicationLink from "@/components/proto/MyApplicationLink";
+import OpenRoles from "@/components/proto/OpenRoles";
+import { NURSE_ONLY } from "@/lib/audience";
 
+// On the nurse site the start page is the list of open roles; the page with both sides is for the team.
 export default function Home() {
+  return NURSE_ONLY ? <OpenRoles /> : <TeamHome />;
+}
+
+function TeamHome() {
   return (
     <>
       <header className="ct-top">
