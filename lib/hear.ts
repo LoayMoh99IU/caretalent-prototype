@@ -30,7 +30,7 @@ const SKILL: [SkillId, RegExp][] = [
   ["postop", /post[- ]?op|after surgery|surgical patients/],
   ["pain", /\bpain\b/],
   ["wound", /wound/],
-  ["older", /\b(older|elderly|old|geriatric)\b|seniors/],
+  ["older", /\b(older|elderly|geriatric)\b|\bold(er)? (patients|people|adults|folks)|seniors/],
   ["endoflife", /end[- ]of[- ]life|hospice|palliative|dying/],
   ["prioritize", /prioriti|several patients|many patients|multitask|busy/],
   ["handoff", /hand[- ]?offs?|handover|giving report/],
@@ -45,11 +45,11 @@ const SKILL: [SkillId, RegExp][] = [
 ];
 const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, couple: 2, three: 3, few: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30 };
 
-// "not", "don't" and the like up to three words before the match mean the nurse doesn't have it.
-const NOT = /\b(not|no|never|without|don'?t|doesn'?t|haven'?t|can'?t|isn'?t|aren'?t|nor)(\s+\S+){0,3}\s*$/;
+// "not", "don't", "tired of" and the like up to five words before the match mean the nurse doesn't have it.
+const NOT = /\b(not|no|never|without|don'?t|doesn'?t|haven'?t|can'?t|isn'?t|aren'?t|nor|except|avoid|hate|(anything|everything) but|(tired|sick|done|enough) (of|with)|tired|rather not)(\s+\S+){0,5}\s*$/;
 function says(text: string, re: RegExp) {
   for (const m of text.matchAll(new RegExp(re.source, "g"))) {
-    const before = text.slice(0, m.index).split(/[.,;!?]|\bbut\b/).pop() ?? "";
+    const before = text.slice(0, m.index).split(/[.,;!?]|(?<!anything |everything )\bbut\b/).pop() ?? "";
     if (!NOT.test(before)) return true;
   }
   return false;
@@ -59,6 +59,7 @@ const clean = (s: string) => ` ${s.toLowerCase().replace(/[’‘]/g, "'").repla
 function hearYears(t: string): YearsId | null {
   if (/new grad|just (graduated|starting|started)|\bmonths?\b|less than (a|one|1) year|student/.test(t) && !/\d+ years|(two|three|four|five|six|seven|eight|nine|ten) years/.test(t)) return "under1";
   let years = 0;
+  t = t.replace(/\S+(?:[- ]\S+)? years? old\b/g, ""); // their age, not their experience
   for (const m of t.matchAll(/(\d+(?:\.\d+)?|[a-z]+)(?:[- ]([a-z]+))?(?: of)?(?: and a half)?\+? years?\b/g)) {
     const tens = WORDS[m[1]], unit = m[2] ? WORDS[m[2]] : undefined;
     const n = Number(m[1]) || (tens && tens >= 20 && unit ? tens + unit : unit ?? tens ?? 0); // "twenty five years", "a couple years", "a few years"
@@ -73,7 +74,9 @@ export function hear(answers: Record<string, string>): Heard {
   const work = clean(answers.work ?? ""), good = clean(answers.good ?? ""), goal = clean(answers.goal ?? ""), when = clean(answers.when ?? "");
   const unit = (UNIT.find(([, re]) => says(work, re)) ?? UNIT.find(([, re]) => says(good, re)))?.[0];
   const goalId: GoalId | undefined =
-    /(leave|leaving|away from|off|out of)( the| of the)? bedside|no more bedside|desk job|not (at )?(the )?bedside|case manage|informatics|educat/.test(goal) ? "off" :
+    /not sure|don'?t know|no idea|unsure/.test(goal) ? "unsure" :
+    says(goal, /(leave|leaving|get off|get out of|move off|away from|off|out of)( the| of the)? bedside|desk job|case manage|informatics|educator/) || /no more bedside|(tired of|done with|not at) (the )?bedside/.test(goal) ? "off" :
+    /(leave|leaving|off)( the)? bedside/.test(goal) ? "bedside" : // "I don't want to leave the bedside"
     says(goal, /\blead|manager|management|charge|step up|promot|director|supervis/) ? "lead" :
     says(goal, /new (unit|specialty|area)|different (unit|specialty|area)|something new|try|move to|switch|transfer/) ? "specialty" :
     says(goal, /\bstay|bedside|same\b/) ? "bedside" : undefined;

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { HOSPITAL, ROLES, pay } from "@/lib/demo";
 import { hear } from "@/lib/hear";
 import { GOALS, GoalId, Profile, SKILLS, SAMPLE_PROFILE, SKILL_GROUPS, SkillId, UNITS, UnitId, WANTS, WantId, YEARS, YearsId, guideFor, loadNurse, rankRoles, saveNurse, suggestPaths } from "@/lib/nurse";
 import Talk from "./Talk";
+import { showAlert } from "./showAlert";
 
 const keys = <T extends string>(o: Record<T, unknown>) => Object.keys(o) as T[];
 const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
@@ -20,6 +22,7 @@ export function SkillLinks({ skills }: { skills: SkillId[] }) {
 
 // talk: start with the questions asked out loud (/nurse/talk) instead of the three steps (/nurse/match)
 export default function SkillMatch({ talk = false }: { talk?: boolean }) {
+  const router = useRouter();
   const [talking, setTalking] = useState(talk);
   const [heard, setHeard] = useState(false);
   const [sample, setSample] = useState(false);
@@ -31,8 +34,11 @@ export default function SkillMatch({ talk = false }: { talk?: boolean }) {
   const [wants, setWants] = useState<WantId[]>([]);
   const [edited, setEdited] = useState(false); // the nurse changed the ticks, so a new unit doesn't overwrite them
   const [error, setError] = useState("");
+  const [tries, setTries] = useState(0); // the same error twice still brings the reader back to it
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+  const alert = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (error) showAlert(alert.current); }, [error, tries]);
 
   function fill(p: Profile) { setUnit(p.unit); setYears(p.years); setSkills(p.skills); setGoal(p.goal); setWants(p.wants); setEdited(true); }
   useEffect(() => { const { profile } = loadNurse(); if (profile && !talk) { fill(profile); setStep(3); } else setStep(0); }, [talk]);
@@ -42,10 +48,12 @@ export default function SkillMatch({ talk = false }: { talk?: boolean }) {
   function go(to: 0 | 1 | 2 | 3) { moved.current = true; setError(""); setStep(to); }
   function chooseUnit(u: UnitId) { setUnit(u); if (!edited) setSkills([...UNITS[u].preset]); }
   function next() {
+    setTries(tries + 1);
     if (step === 0) return unit && years ? go(1) : setError(unit ? "Pick how long you've been a nurse." : "Pick where you work now.");
     if (step === 1) return skills.length ? go(2) : setError("Tick at least one skill, so we have something to go on.");
     if (!goal) return setError("Pick what you'd like next. \"I'm not sure yet\" is fine too.");
     saveNurse({ profile: { unit: unit!, years: years!, skills, goal, wants } });
+    if (talk) return router.replace("/nurse/match"); // so Back and reload show the results, not the first question again
     go(3);
   }
   // What was said fills in the same steps, for the nurse to check from the first one.
@@ -68,7 +76,7 @@ export default function SkillMatch({ talk = false }: { talk?: boolean }) {
       <div className="ct-progress" aria-hidden="true"><div style={{ width: `${((step + 1) / 3) * 100}%` }} /></div>
       <p className="ct-small ct-muted">Step {step + 1} of 3</p>
       <h1 ref={heading} tabIndex={-1}>{["Find roles from your skills", "What are you good at?", "What would you like next?"][step]}</h1>
-      {error && <div className="ct-callout ct-danger" role="alert"><p>{error}</p></div>}
+      {error && <div ref={alert} tabIndex={-1} className="ct-callout ct-danger" role="alert"><p>{error}</p></div>}
 
       {step === 0 && (
         <>

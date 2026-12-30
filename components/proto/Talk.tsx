@@ -27,6 +27,7 @@ export default function Talk({ onDone, onTap }: { onDone: (answers: Record<strin
   const [can, setCan] = useState<"unknown" | "no" | "service" | "device">("unknown");
   const [error, setError] = useState("");
   const rec = useRef<Recognition | null>(null);
+  const late = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const byVoice = useRef(false); // once they've answered out loud, the next question is asked out loud too
   const q = TALK_QUESTIONS[i];
@@ -37,10 +38,12 @@ export default function Talk({ onDone, onTap }: { onDone: (answers: Record<strin
     if (!R) setCan("no");
     else if (R.available) R.available({ langs: ["en-US"], processLocally: true }).then((a) => setCan(a === "available" ? "device" : "service"), () => setCan("service"));
     else setCan("service");
-    return () => { rec.current?.abort(); window.speechSynthesis?.cancel(); };
+    return quietNow; // leaving the page stops listening and reading out loud
   }, []);
 
-  function quiet() { rec.current?.abort(); rec.current = null; setListening(false); window.speechSynthesis?.cancel(); }
+  // rec is cleared first: canceling the voice reports "done", which would otherwise start the microphone
+  function quietNow() { const r = rec.current; rec.current = null; if (late.current) clearTimeout(late.current); r?.abort(); window.speechSynthesis?.cancel(); }
+  function quiet() { quietNow(); setListening(false); }
   function say(words: string, then: () => void) {
     const s = window.speechSynthesis;
     if (!aloud || !s || typeof SpeechSynthesisUtterance === "undefined") return then();
@@ -48,8 +51,8 @@ export default function Talk({ onDone, onTap }: { onDone: (answers: Record<strin
     const u = new SpeechSynthesisUtterance(words);
     u.lang = "en-US";
     let went = false;
-    const go = () => { if (!went) { went = true; clearTimeout(late); then(); } };
-    const late = setTimeout(go, 1500 + words.length * 90); // some browsers never say that they finished
+    const go = () => { if (!went) { went = true; if (late.current) clearTimeout(late.current); then(); } };
+    late.current = setTimeout(go, 1500 + words.length * 90); // some browsers never say that they finished
     u.onend = go; u.onerror = go;
     s.speak(u);
   }
@@ -68,12 +71,13 @@ export default function Talk({ onDone, onTap }: { onDone: (answers: Record<strin
     };
     r.onerror = (e) => {
       if (rec.current !== r || e.error === "aborted") return;
+      if (e.error !== "no-speech") byVoice.current = false; // typing from here on, unless they tap to talk again
       setError(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Your browser is blocking the microphone. Allow it in the browser's settings for this site, or type your answer."
         : e.error === "no-speech" ? "We didn't hear anything. Tap the button and try again, or type your answer."
         : "Listening isn't working just now. You can type your answer instead.");
     };
     r.onend = () => { if (rec.current === r) { rec.current = null; setListening(false); } };
-    try { r.start(); } catch { rec.current = null; setListening(false); setError("Listening isn't working just now. You can type your answer instead."); }
+    try { r.start(); } catch { rec.current = null; byVoice.current = false; setListening(false); setError("Listening isn't working just now. You can type your answer instead."); }
   }
   function answer(n = i) {
     const x = TALK_QUESTIONS[n];
@@ -108,7 +112,7 @@ export default function Talk({ onDone, onTap }: { onDone: (answers: Record<strin
       {error && <p className="ct-small ct-errtext" role="alert">{error}</p>}
       {can === "no" && <p className="ct-small ct-muted">This browser can&apos;t turn speech into words. Typing works the same way.</p>}
       <div className="ct-row">
-        <button type="button" className={`ct-btn ${text ? "" : "ct-ghost"}`} onClick={() => move(i + 1, byVoice.current && !error)}>{!text ? "Skip" : i + 1 < TALK_QUESTIONS.length ? "Next question" : "See what we heard"}</button>
+        <button type="button" className={`ct-btn ${text ? "" : "ct-ghost"}`} onClick={() => move(i + 1, byVoice.current)}>{!text ? "Skip" : i + 1 < TALK_QUESTIONS.length ? "Next question" : "See what we heard"}</button>
         {i > 0 && <button type="button" className="ct-link" onClick={() => move(i - 1, false)}>Back</button>}
         <button type="button" className="ct-link" onClick={() => { quiet(); onTap(); }}>Tap through the questions instead</button>
       </div>

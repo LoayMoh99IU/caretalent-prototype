@@ -35,6 +35,7 @@ export default function Recorder({ kind, max, take, onChange, onBusy, prompts, n
   const run = useRef(0); // goes up when a run is dropped, so a late answer from the browser is ignored
   const stopButton = useRef<HTMLButtonElement>(null);
   const again = useRef<HTMLButtonElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
   const cb = useRef({ onChange, onBusy });
   cb.current = { onChange, onBusy };
 
@@ -125,11 +126,11 @@ export default function Recorder({ kind, max, take, onChange, onBusy, prompts, n
           <p className="ct-small">{clock(take.seconds)} long. Only you can play it.</p>
           <div className="ct-row">
             <button ref={again} type="button" className="ct-btn ct-ghost" disabled={phase === "asking"} onClick={start}>Record again</button>
-            <button type="button" className="ct-link" onClick={() => { onChange(null); setSaid("Recording deleted."); }}>Delete</button>
+            <button type="button" className="ct-link" onClick={() => { onChange(null); setSaid("Recording deleted."); setTimeout(() => first.current?.focus(), 0); }}>Delete</button>
           </div>
         </>
       ) : (
-        <button type="button" className="ct-btn ct-ghost" disabled={phase === "asking"} onClick={start}>
+        <button ref={first} type="button" className="ct-btn ct-ghost" disabled={phase === "asking"} onClick={start}>
           {phase === "asking" ? "Waiting for your OK…" : kind === "video" ? "Record a video" : "Record your voice"}
         </button>
       )}

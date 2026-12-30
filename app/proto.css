@@ -110,8 +110,8 @@
 .ct-field input, .ct-field select, .ct-field textarea { font: 400 16px var(--f-sans); color: var(--ct-ink); background: var(--ct-surface); border: 1px solid var(--ct-slate); border-radius: var(--ct-r); padding: 8px 16px; min-height: 48px; width: 100%; }
 .ct-main ::placeholder { color: var(--ct-slate); opacity: 1; }
 .ct-field input[type="file"] { padding: 8px; }
-.ct-check { display: flex; gap: 8px; align-items: flex-start; font-size: 16px; }
-.ct-check input { width: 20px; height: 20px; margin-top: 2px; }
+.ct-check { display: flex; gap: 8px; align-items: flex-start; font-size: 16px; line-height: 24px; min-height: 44px; padding: 10px 0; }
+.ct-check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
 .ct-callout { border-radius: var(--ct-r); padding: 16px; display: grid; gap: 8px; }
 .ct-callout ul { margin: 0; padding-left: 24px; }
 .ct-danger { background: var(--ct-danger-bg); color: var(--ct-danger); }
@@ -126,7 +126,7 @@
 .ct-empty { display: grid; gap: 16px; justify-items: start; }
 
 /* skills, toolkit, recorder and interview prep */
-.ct-main h1:focus, .ct-main h3:focus { outline: none; box-shadow: none; } /* focused by script, to move the reader there */
+.ct-main h1:focus, .ct-main h3:focus, .ct-main [role="alert"]:focus { outline: none; box-shadow: none; } /* focused by script, to move the reader there */
 .ct-main h3.ct-first { margin-top: 0; }
 .ct-main h3.ct-strong { font-size: 20px; line-height: 28px; }
 .ct-headblock { display: grid; gap: 8px; justify-items: start; }
@@ -176,7 +176,7 @@
 
 /* recruiter */
 .ct-head { display: grid; gap: 8px; }
-.ct-tablewrap { overflow-x: auto; }
+.ct-tablewrap { overflow-x: auto; position: relative; }
 .ct-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ct-table th, .ct-table td { padding: 8px; border-bottom: 1px solid var(--ct-border); text-align: right; white-space: nowrap; }
 .ct-table th { color: var(--ct-slate); font-size: 14px; }

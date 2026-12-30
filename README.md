@@ -26,7 +26,7 @@ The earlier prototype (programmatic ads, A/B tests, ad-spend ROI, backed by the 
 
 ## Feature-loop tests
 
-`docs/feature-loops.md` lists the 17 loops: what a person can go through (apply, status round trip, review and approve, tracked links, reset, errors and more), plus checks that the nurse site holds nothing of the recruiter view, that "Skip to content" works and stays hidden until it's needed, and that every screen follows the brand. `npm run test:loops` builds both sites as they're published, twice (with a stand-in database, `NEXT_PUBLIC_PROTO_DB=local`, and `offline` for the error loop), serves them and runs every loop in a headless browser. The first run on a laptop needs Playwright and its Chromium, installed outside the project's dependencies:
+`docs/feature-loops.md` lists the 25 loops: what a person can go through (apply, status round trip, review and approve, tracked links, reset, roles from your skills, voice and video resumes, interview prep, errors and more), plus checks that the nurse site holds nothing of the recruiter view, that "Skip to content" works and stays hidden until it's needed, and that every screen follows the brand. `npm run test:loops` builds both sites as they're published, twice (with a stand-in database, `NEXT_PUBLIC_PROTO_DB=local`, and `offline` for the error loop), serves them and runs every loop in a headless browser. The first run on a laptop needs Playwright and its Chromium, installed outside the project's dependencies:
 
 ```
 npm i --no-save playwright && npx playwright install chromium

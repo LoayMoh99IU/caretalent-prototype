@@ -43,11 +43,11 @@ export default function Applicants() {
   if (!list) return <p className="ct-muted" role={error ? "alert" : undefined}>{error || "Loading…"}</p>;
   const hasMine = list.some((a) => a.mine);
 
-  async function send(a: Applicant, id: string) {
-    if (timer.current) clearTimeout(timer.current);
-    await commitRejection();
-    const first = a.name.split(" ")[0];
+  function send(a: Applicant, id: string) {
     setGuides(sendGuide(a.id, id ? { guide: id, read: false } : null).guides);
+    if (pending.current) return; // someone's undo is still showing, and the row itself shows the guide
+    if (timer.current) clearTimeout(timer.current);
+    const first = a.name.split(" ")[0];
     setToast({ text: id ? `"${sendable(id)?.label}" sent to ${first}.` : `Guide taken back from ${first}'s page.` });
     timer.current = setTimeout(() => setToast(null), 10000);
   }

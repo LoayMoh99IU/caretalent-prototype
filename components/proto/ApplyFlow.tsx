@@ -8,6 +8,7 @@ import { HOSPITAL_PROMISES, RESUME_PROMPTS, RESUME_SECONDS, SAMPLE_GUIDE, clock,
 import { apply } from "@/lib/protoDb";
 import Recorder, { Take } from "./Recorder";
 import SampleVoice from "./SampleVoice";
+import { showAlert } from "./showAlert";
 
 type Answers = Record<string, "yes" | "no" | undefined>;
 type ResumeKind = "file" | "voice" | "video";
@@ -41,6 +42,17 @@ export default function ApplyFlow({ slug }: { slug: string }) {
   useEffect(() => { const b = load().arrivedFrom; if (b) { setSource(b); setTracked(b); } }, []);
   const [errors, setErrors] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
+
+  // Each step starts at its heading, and errors are brought into view.
+  const box = useRef<HTMLDivElement>(null);
+  const alert = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) { moved.current = step > 0; if (!moved.current) return; }
+    box.current?.querySelector("h1")?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [step]);
+  useEffect(() => { if (errors.length) showAlert(alert.current); }, [errors]);
 
   const total = r.fit.length + 2;
   const q = r.fit[step];
@@ -83,14 +95,14 @@ export default function ApplyFlow({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="ct-apply">
+    <div className="ct-apply" ref={box}>
       <p className="ct-muted"><Link href={`/nurse/${r.slug}`}>← {r.title}</Link></p>
       <div className="ct-progress" aria-hidden="true"><div style={{ width: `${((Math.min(step, total - 1) + 1) / total) * 100}%` }} /></div>
       <p className="ct-small ct-muted">Step {Math.min(step, total - 1) + 1} of {total}</p>
 
       {step < r.fit.length ? (
         <section aria-live="polite">
-          <h1 className="ct-q">{q.text}</h1>
+          <h1 className="ct-q" tabIndex={-1}>{q.text}</h1>
           {blocked && q.kind === "license" ? (
             <div className="ct-callout ct-danger" role="alert">
               <p><b>This role needs an active RN license in Indiana or a compact state.</b> You can&apos;t apply yet, but you&apos;re welcome to look at other roles, or come back once your license is active.</p>
@@ -112,7 +124,7 @@ export default function ApplyFlow({ slug }: { slug: string }) {
         </section>
       ) : step === r.fit.length ? (
         <section>
-          <h1 className="ct-q">Does this job work for you?</h1>
+          <h1 className="ct-q" tabIndex={-1}>Does this job work for you?</h1>
           <p className="ct-muted">Both sides say yes to the basics first, so nobody is surprised later. It isn&apos;t a contract, and you can change your mind.</p>
           <div className="ct-form">
             {jobTerms(r).map((t) => (
@@ -139,9 +151,9 @@ export default function ApplyFlow({ slug }: { slug: string }) {
         </section>
       ) : (
         <form onSubmit={submit} noValidate>
-          <h1 className="ct-q">Your details</h1>
+          <h1 className="ct-q" tabIndex={-1}>Your details</h1>
           {errors.length > 0 && (
-            <div className="ct-callout ct-danger" role="alert">
+            <div className="ct-callout ct-danger" role="alert" ref={alert} tabIndex={-1}>
               <p><b>Please fix {errors.length === 1 ? "this" : "these"}:</b></p>
               <ul>{errors.map((x) => <li key={x}>{x}</li>)}</ul>
             </div>

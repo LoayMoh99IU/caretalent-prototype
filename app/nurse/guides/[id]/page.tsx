@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BackToApplication from "@/components/proto/BackToApplication";
 import { NurseShell } from "@/components/proto/Shell";
 import { SENT_PAGES } from "@/lib/nurse";
 
@@ -14,7 +15,7 @@ export default function SentGuidePage({ params }: { params: { id: string } }) {
     <NurseShell>
       <article className="ct-role">
         <div className="ct-headblock">
-          <p className="ct-muted"><Link href="/nurse/status">← Your application</Link></p>
+          <p className="ct-muted"><BackToApplication /></p>
           <p><span className="ct-chip ct-flag">Sample guide</span></p>
           <h1>{g.title}</h1>
           <p className="ct-lead">{g.lead}</p>
