@@ -1,4 +1,4 @@
-// Feature-loop tests for the role-page prototype (docs/feature-loops.md, L1-L25),
+// Feature-loop tests for the role-page prototype (docs/feature-loops.md, L1-L27),
 // plus link and not-found checks. Runs in a headless browser against the two static sites
 // that scripts/build-site.sh makes: the nurse site, and the team's copy under /team.
 //
@@ -33,8 +33,9 @@ const ROLES = [
 ];
 const TOOLKIT = ["vent", "drips", "rhythm", "triage", "trauma", "discharge", "precept", "charge", "teams", "sheets", "ai"];
 const SENT_GUIDES = ["new-grad", "end-of-life"];
+const JOBS = ["charge", "manager", "case", "clinic", "educator", "informatics"];
 const NURSE_PAGES = ["/nurse", ...ROLES.flatMap((r) => [`/nurse/${r.slug}`, `/nurse/${r.slug}/apply`, `/nurse/${r.slug}/prep`]), "/nurse/status",
-  "/nurse/match", "/nurse/talk", "/nurse/sample", "/nurse/toolkit", ...TOOLKIT.map((s) => `/nurse/toolkit/${s}`), ...SENT_GUIDES.map((g) => `/nurse/guides/${g}`)];
+  "/nurse/match", "/nurse/talk", "/nurse/jobs", ...JOBS.map((j) => `/nurse/jobs/${j}`), "/nurse/sample", "/nurse/toolkit", ...TOOLKIT.map((s) => `/nurse/toolkit/${s}`), ...SENT_GUIDES.map((g) => `/nurse/guides/${g}`)];
 
 // ---------- load playwright-core (+ @sparticuz/chromium) ----------
 async function importFrom(name) {
@@ -58,6 +59,9 @@ if (!executablePath) {
     executablePath = await sp.executablePath();
     // --single-process makes this Chromium crash when several pages navigate in one run, so leave it out
     args = sp.args.filter((a) => a !== "--single-process");
+    // This build also crashes when a page asks if it can turn speech into words on the device, as /nurse/talk does,
+    // so that one question is left out, as in browsers that don't have it. Its other speech tools stay.
+    args.push("--disable-blink-features=OnDeviceWebSpeechAvailable");
   }
 }
 // a stand-in microphone and camera, for the recorder (L20, L21)
@@ -1091,6 +1095,7 @@ async function tour(L, vp, look) {
   await look(p, "/recruiter/review (a video taken off, scenes open)");
   await p.getByRole("button", { name: "Play", exact: true }).click(); await sleep(100);
   await look(p, "/recruiter/review (scenes playing)");
+  await see(L.T, "/nurse/icu-night-rn", " (after the recruiter's approval)");
   return p;
 }
 // One line per problem, with the screens it shows on, so a site-wide slip doesn't print fifty times.
@@ -1154,6 +1159,9 @@ await loop("L16", "Skip to content", async (L) => {
   await t.getByRole("button", { name: "Next" }).click(); await quiet("skills step 2");
   await t.getByLabel("I'm not sure yet").check(); await t.getByRole("button", { name: "Show my roles" }).click(); await quiet("the results");
   await t.locator("main").getByRole("link", { name: "Triage", exact: true }).first().click(); await t.waitForURL(/toolkit\/triage$/); await quiet("opening a guide");
+  await t.goto(L.N.url("/nurse")); await quiet("the roles again");
+  await t.getByRole("link", { name: /^Curious about other nursing jobs/ }).click(); await t.waitForURL(/jobs$/); await quiet("opening the other jobs");
+  await t.getByRole("link", { name: /^Case manager/ }).click(); await t.waitForURL(/jobs\/case$/); await quiet("opening a job");
   const r = await L.rec();
   await r.goto(L.T.url("/recruiter")); await ready(r);
   for (const tab of ["Role pages", "Applicants", "Job board links", "Dashboard"]) {
@@ -1409,7 +1417,7 @@ await loop("L17", "Brand", async (L) => {
     }
   }
   for (const i of icons) { const r = await fetch(i); L.check(r.status === 200, "browser tab icon loads", `HTTP ${r.status} for ${i}`); }
-  L.check(labels > 0 && accents > 0 && screens >= 220, "looked at labels, accent words and every screen", `${labels} labels and ${accents} accents on ${screens} screens`); // guards against a silent no-op
+  L.check(labels > 0 && accents > 0 && screens >= 250, "looked at labels, accent words and every screen", `${labels} labels and ${accents} accents on ${screens} screens`); // guards against a silent no-op
   for (const [key, o] of low) for (const place of o.places) add(`${key}: ${o.k.toFixed(2)}:1 at worst (${o.text} on ${o.on})`, place);
   // and against a check that no longer sees anything
   const q = await L.page(NURSE_VP);
@@ -1438,6 +1446,32 @@ const UNIT_SKILLS = {
 const MEDSURG_PRESET = ["Post-op care", "Pain management", "Wound care", "Managing several patients at once", "Clear handoffs", "Discharge planning"];
 const tickedBoxes = (page) => page.locator("main .ct-pick").filter({ has: page.locator("input:checked") }).allInnerTexts().then((x) => x.map(squash));
 const section = (page, re) => page.locator("main section.ct-section").filter({ has: page.getByRole("heading", { level: 2, name: re }) });
+
+// The six other jobs, written out here on purpose for the same reason: what each uses, and the schedule it gives.
+const JOB_FACTS = {
+  charge: { title: "Charge nurse", schedule: /same shifts and weekends as the unit/i, skills: ["Managing several patients at once", "Clear handoffs", "Acting fast when a patient gets worse", "Precepting or teaching", "Leading a shift"] },
+  manager: { title: "Nurse manager", schedule: /on call by phone one week in four/, skills: ["Leading a shift", "Precepting or teaching", "Talking with families", "Spreadsheets", "Video calls, such as Teams or Zoom", "AI assistants, such as ChatGPT or Gemini"] },
+  case: { title: "Case manager", schedule: /one weekend in eight/, skills: ["Discharge planning", "Talking with families", "Caring for older adults", "Electronic charting", "Video calls, such as Teams or Zoom"] },
+  clinic: { title: "Clinic nurse", schedule: /Weekdays, 8 AM to 5 PM/, skills: ["Talking with families", "Electronic charting", "IV starts and blood draws", "Managing several patients at once", "Video calls, such as Teams or Zoom"] },
+  educator: { title: "Nurse educator", schedule: /some evenings/, skills: ["Precepting or teaching", "Clear handoffs", "Acting fast when a patient gets worse", "Video calls, such as Teams or Zoom", "Electronic charting"] },
+  informatics: { title: "Informatics nurse", schedule: /a few launch weekends a year/, skills: ["Electronic charting", "Precepting or teaching", "Spreadsheets", "Video calls, such as Teams or Zoom", "AI assistants, such as ChatGPT or Gemini"] },
+};
+// The other jobs in the skills results: each counts the nurse's skills right and opens its own page.
+async function otherJobs(L, page, sec, have, when) {
+  const cards = await sec.locator("li.ct-card").all();
+  L.check(cards.length === 3, `${when}: three other jobs`, `${cards.length}`);
+  for (const card of cards) {
+    const title = squash(await card.getByRole("heading", { level: 3 }).first().innerText());
+    const [id, job] = Object.entries(JOB_FACTS).find(([, j]) => j.title === title) ?? [];
+    if (!L.check(!!job, `${when}: a job we know`, `"${title}"`)) continue;
+    const mine = job.skills.filter((s) => have.includes(s));
+    const said = squash(await card.innerText()).match(/You have (\d+) of the (\d+) skills/);
+    L.check(Number(said?.[1]) === mine.length && Number(said?.[2]) === job.skills.length, `${when}: ${title} counts the skills right`, said?.[0] ?? "no count");
+    L.check((await listUnder(card, page, "You bring")).join() === mine.join(), `${when}: ${title}: what the nurse has`, (await listUnder(card, page, "You bring")).join(", "));
+    const to = await card.getByRole("link", { name: new RegExp(`^See a typical day ?: ${title}$`) }).evaluateAll((as) => as.map((a) => a.href));
+    L.check(to.length === 1 && L.B.path(to[0]) === `/nurse/jobs/${id}`, `${when}: ${title}: "See a typical day" opens that job`, to.join(", ") || "no link");
+  }
+}
 
 // L18 Roles from your skills
 await loop("L18", "Roles from your skills", async (L) => {
@@ -1508,6 +1542,7 @@ await loop("L18", "Roles from your skills", async (L) => {
     const h2s = async () => (await p.locator("main h2").allInnerTexts()).map(squash);
     L.check(/^Open now$/.test((await h2s())[0]) && /^Other jobs at/.test((await h2s())[1]), "open roles first, then the other jobs in the hospital", (await h2s()).join(" / "));
     const others = section(p, /^Other jobs/);
+    await otherJobs(L, p, others, have, "first time");
     L.check((await others.locator("li.ct-card").count()) >= 1 && /can.t apply to them yet/.test(squash(await others.innerText())), "other jobs show, and say nobody can apply to them yet", short(await textOf(others)));
 
     // a guide and back
@@ -1547,6 +1582,7 @@ await loop("L18", "Roles from your skills", async (L) => {
     await results("after a change");
     L.check(/^Other jobs at/.test((await h2s())[0]), "other jobs come first for a nurse who wants to leave the bedside", (await h2s()).join(" / "));
     L.check((await Promise.all(ROLES.map((r) => checks(r.title)))).every((x) => /bedside role/.test(x)), "each open role then says it's at the bedside", "one doesn't");
+    await otherJobs(L, p, others, have, "leaving the bedside");
     L.check(!/Charge nurse/.test(await others.innerText()), "no bedside job among the others then", "Charge nurse shows");
 
     // the recruiter side never gets the answers
@@ -1882,7 +1918,11 @@ await loop("L21", "Interview prep", async (L) => {
         L.check(await onScreen(p, p.locator("main .ct-prompt h3")), `${r.slug}: the new question is on the screen`, "out of sight");
       }
       L.check(new Set(seen).size === 5 && squash(await p.locator("main .ct-prompt h3").innerText()) === seen[0], `${r.slug}: 5 different questions that go round`, `${new Set(seen).size}`);
-      L.check((await section(p, "Questions to ask them").locator("li").count()) >= 3, `${r.slug}: questions to ask`, "too few");
+      const ask = (await section(p, "Questions to ask them").locator("li").allInnerTexts()).map(squash);
+      L.check(ask.length >= 3 && ask.every((a) => a.endsWith("?")), `${r.slug}: questions to ask`, ask.join(" / ") || "none");
+      // "Asking shows you've read the page": so none may ask what the page already says
+      const again = ask.filter((a) => /how far ahead|schedule posted|how often do nurses float|how many holidays|on call\?|one preceptor/i.test(a));
+      L.check(!again.length, `${r.slug}: no question the role page already answers`, again.join(" / "));
     }
     // a practice recording is dropped when moving on
     await L.go(p, "/nurse/icu-night-rn/prep");
@@ -1921,6 +1961,10 @@ await loop("L21", "Interview prep", async (L) => {
   });
 });
 
+// "What it asks of your time" on a role page, as { label: text }.
+const TIME = ["Start time", "Time off", "Holidays", "Floating", "On call and travel"];
+const timeFacts = async (page) => Object.fromEntries(await section(page, "What it asks of your time").locator(".ct-facts > div").evaluateAll((ds) => ds.map((d) => [d.querySelector("h3")?.textContent.trim(), d.querySelector("p")?.textContent.trim()])));
+
 // L22 Commitment form
 await loop("L22", "Commitment form", async (L) => {
   const p = await L.nurse();
@@ -1929,6 +1973,7 @@ await loop("L22", "Commitment form", async (L) => {
       await L.go(p, `/nurse/${r.slug}`);
       const pay = squash(await p.locator('[aria-label="Pay"]').innerText()).match(/\$\d+ to \$\d+ an hour/)?.[0];
       const shift = squash(await p.locator("main .ct-facts, main").first().innerText()).match(/(Nights, 7 PM|Rotating days)[^.]*\./)?.[0];
+      const onCall = (await timeFacts(p))["On call and travel"];
       await L.go(p, `/nurse/${r.slug}/apply`);
       const asked = [];
       if (!L.check(await answerFit(p, (q) => { asked.push(q); return /license/i.test(q) ? "Yes" : asked.length % 2 ? "Yes" : "No"; }), `${r.slug}: the commitment step follows the questions`, `at "${await h1(p)}"`)) continue;
@@ -1936,6 +1981,7 @@ await loop("L22", "Commitment form", async (L) => {
       L.check(squash(await termCard(p, "Pay").innerText()).includes(pay), `${r.slug}: pay as on the role page`, squash(await termCard(p, "Pay").innerText()));
       L.check(/Riverbend, IN/.test(await termCard(p, "Location").innerText()), `${r.slug}: location`, squash(await termCard(p, "Location").innerText()));
       L.check(squash(await termCard(p, "Schedule").innerText()).includes(shift), `${r.slug}: schedule as on the role page (${shift})`, squash(await termCard(p, "Schedule").innerText()));
+      L.check(squash(await textOf(termCard(p, "On call and travel").locator("p"))) === onCall, `${r.slug}: on call and travel as on the role page ("${short(onCall)}")`, await textOf(termCard(p, "On call and travel")));
       const must = (await termCard(p, "What they ask for").locator("li").allInnerTexts()).map(squash);
       L.check(must.join("|") === asked.map((q, i) => `${q} You said ${i % 2 ? "no" : "yes"}.`).join("|"), `${r.slug}: must-haves with the nurse's answers`, must.join(" / "));
       const promise = p.locator("main .ct-callout").filter({ hasText: "promises you" });
@@ -1954,6 +2000,8 @@ await loop("L22", "Commitment form", async (L) => {
     const plain = `Sky L22yes${copy === "team copy" ? "t" : "n"}`, talk = `Sky L22talk${copy === "team copy" ? "t" : "n"}`;
     if (!(await applyAs(L, p, "med-surg-night-rn", plain))) return;
     if (!(await applyAs(L, p, "icu-night-rn", talk, { talkAbout: ["Schedule"] }))) return;
+    const call = `Sky L22call${copy === "team copy" ? "t" : "n"}`;
+    if (!(await applyAs(L, p, "ed-rn", call, { talkAbout: ["On call and travel"] }))) return;
     // the tick stays when going back
     await L.go(p, "/nurse/ed-rn/apply"); await answerQuestions(p, undefined, ["Pay", "Schedule"]);
     await button(p, "Back").click(); await sleep(100);
@@ -1963,6 +2011,7 @@ await loop("L22", "Commitment form", async (L) => {
     await L.go(rp, "/recruiter/applicants", L.T);
     const fit = async (n) => squash(await applicantRow(rp, n).locator("td").nth(2).innerText({ timeout: 4000 }).catch(() => "(row not found)"));
     L.check(/Wants to talk about: schedule/i.test(await fit(talk)), "the recruiter's list shows what the nurse wants to talk about", await fit(talk));
+    L.check(/Wants to talk about: on call/i.test(await fit(call)), "the recruiter's list shows when it's on call", await fit(call));
     L.check((await fit(plain)) === "Passed", "yes to all shows as Passed", await fit(plain));
     L.check((await applicantRow(rp, talk).getByRole("button", { name: "Interview", exact: true }).isEnabled()), "the recruiter can still move that nurse on", "can't");
     await rp.close();
@@ -2131,6 +2180,214 @@ await loop("L25", "Samples", async (L) => {
   });
 });
 
+// The new screens on a phone and to a screen reader: nothing wider than the screen, nothing cut off or on top of
+// something else, headings that don't skip a level, and links that say where they go.
+async function fitsPhone(L, page, what) {
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 }); await sleep(60);
+    const r = await page.evaluate(() => {
+      const main = document.querySelector("main"), out = [];
+      if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push(`the page is ${document.documentElement.scrollWidth} px wide`);
+      for (const e of main.querySelectorAll("*")) {
+        if (!e.checkVisibility() || e.closest(".ct-sr, svg")) continue;
+        const b = e.getBoundingClientRect();
+        if (b.width && (b.left < -1 || b.right > innerWidth + 1)) out.push(`${e.tagName.toLowerCase()} "${e.textContent.trim().slice(0, 30)}" runs off the side`);
+        if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).display !== "inline") out.push(`${e.tagName.toLowerCase()} "${e.textContent.trim().slice(0, 30)}" is wider than its box`);
+      }
+      const hs = [...main.querySelectorAll("h1, h2, h3, h4")].filter((e) => e.checkVisibility()).map((e) => Number(e.tagName[1]));
+      hs.forEach((n, i) => { if (i && n > hs[i - 1] + 1) out.push(`a heading skips from h${hs[i - 1]} to h${n}`); });
+      for (const a of main.querySelectorAll("a[href]")) if (!a.textContent.trim() && !a.getAttribute("aria-label")) out.push("a link with no words");
+      return [...new Set(out)];
+    });
+    L.check(!r.length, `${what} fits ${width} px and reads in order`, r.slice(0, 4).join("; "));
+  }
+  await page.setViewportSize(NURSE_VP);
+}
+
+// L26 Other jobs nurses do here
+await loop("L26", "Other jobs nurses do here", async (L) => {
+  const p = await L.nurse();
+  await L.both(async () => {
+    await p.goto(L.B.url("/nurse")); await p.evaluate(() => localStorage.clear());
+    await L.go(p, "/nurse");
+    const to = async (path) => { const ok = await p.waitForURL((u) => L.B.path(u.href) === path, { timeout: 5000 }).then(() => true, () => false); await ready(p); await navCheck(L, p); return L.check(ok, `opens ${path}`, `at ${L.at(p.url())}`); };
+    // none of these can be applied to: no way into an application, and it says so
+    const noApply = async (what) => {
+      const ways = await p.locator("main").locator("a, button").evaluateAll((es) => es.filter((e) => /\/apply\b/.test(e.getAttribute("href") ?? "") || /\bapply\b|check if you fit/i.test(e.textContent)).map((e) => e.textContent.trim()));
+      L.check(!ways.length, `${what} doesn't offer to apply`, ways.join(", "));
+      L.check(/can.t apply to (it|them) yet/.test(await mainText(p)), `${what} says nobody can apply yet`, short(await mainText(p)));
+      const ld = await p.locator('script[type="application/ld+json"]').count();
+      L.check(!ld, `${what} isn't published as a job posting`, "it has JobPosting data");
+    };
+    const chip = (re) => p.locator("main .ct-headblock .ct-chip").filter({ hasText: re });
+
+    await p.getByRole("link", { name: /^Curious about other nursing jobs/ }).click();
+    if (!(await to("/nurse/jobs"))) return;
+    L.check((await h1(p)) === "Other jobs nurses do here", "the list's heading", await h1(p));
+    L.check((await chip(/^Sample jobs$/).count()) === 1, "the list is marked as samples", "no chip");
+    await noApply("the list");
+    await fitsPhone(L, p, "the list");
+    const items = p.locator("main ul.ct-list a.ct-role-link");
+    const links = await items.evaluateAll((as) => as.map((a) => [a.href, a.querySelector(".ct-role-title")?.textContent, a.textContent]));
+    L.check(links.map(([h]) => L.B.path(h)).join() === JOBS.map((j) => `/nurse/jobs/${j}`).join(), "the list has the 6 jobs", links.map(([h]) => L.B.path(h)).join(", "));
+    const listed = Number((await mainText(p)).match(/typical day in (\d+) other jobs/)?.[1]);
+    L.check(listed === links.length, "and says how many there are", `${listed}`);
+
+    const days = new Set();
+    for (const id of JOBS) {
+      const job = JOB_FACTS[id];
+      const [, title, text] = links.find(([h]) => L.B.path(h) === `/nurse/jobs/${id}`) ?? [];
+      L.check(title === job.title && job.schedule.test(text), `${id}: the list gives its title and schedule`, short(text));
+      await p.getByRole("link", { name: new RegExp("^" + job.title) }).click();
+      if (!(await to(`/nurse/jobs/${id}`))) { await L.go(p, "/nurse/jobs"); continue; }
+      L.check((await h1(p)) === job.title, `${id}: heading`, await h1(p));
+      L.check((await chip(/^Sample job$/).count()) === 1, `${id}: marked as a sample`, "no chip");
+      L.check(job.schedule.test(squash(await p.locator("main .ct-lead").innerText())), `${id}: the same schedule as on the list`, squash(await p.locator("main .ct-lead").innerText()));
+      const day = await section(p, "A typical day").locator("dl > div").evaluateAll((ds) => ds.map((d) => [...d.children].map((x) => x.tagName + ":" + x.textContent.trim())));
+      L.check(day.length === 4 && day.every((d) => d.length === 2 && /^DT:.+/.test(d[0]) && /^DD:.{15,}/.test(d[1])), `${id}: a typical day of 4 parts, each with a time`, JSON.stringify(day));
+      const times = day.map((d) => d[0].match(/(\d+) (AM|PM)/)).filter(Boolean).map((m) => (Number(m[1]) % 12) + (m[2] === "PM" ? 12 : 0));
+      L.check(times.every((t, i) => !i || t > times[i - 1]), `${id}: the day runs in order`, day.map((d) => d[0]).join(", "));
+      days.add(JSON.stringify(day));
+      const feel = await section(p, "How it feels next to bedside").locator(".ct-card > div").evaluateAll((ds) => ds.map((d) => [d.querySelector("h3")?.textContent.trim(), d.querySelector("p")?.textContent.trim() ?? ""]));
+      L.check(feel.map(([h]) => h).join() === "Pace,How you think,Time with people" && feel.every(([, t]) => t.length > 20), `${id}: how it feels: pace, how you think, time with people`, JSON.stringify(feel));
+      const odd = (await section(p, "What people don't expect").locator("li").allInnerTexts()).map(squash);
+      L.check(odd.length >= 2 && odd.every((t) => t.length > 15), `${id}: what people don't expect`, odd.join(" / ") || "nothing");
+      const uses = (await section(p, "Skills it uses").locator("ul.ct-skilllist li").allInnerTexts()).map(squash);
+      L.check(uses.join("|") === job.skills.join("|"), `${id}: the skills it uses`, uses.join(", "));
+      await noApply(id);
+      await fitsPhone(L, p, id);
+      // its first skill guide, and from the guide back to this job
+      const guide = section(p, "Skills it uses").locator("ul.ct-skilllist a").first();
+      if (L.check((await guide.count()) === 1, `${id}: links to a skill guide`, "none")) {
+        const path = L.B.path(await guide.evaluate((a) => a.href));
+        await guide.click(); await to(path);
+        L.check((await p.getByRole("heading", { name: "Three things to do" }).count()) === 1, `${id}: ${path} is a guide`, await h1(p));
+        const back = section(p, "Where it helps").getByRole("link", { name: job.title, exact: true });
+        if (L.check((await back.count()) === 1, `${id}: ${path} links back to the job`, squash(await textOf(section(p, "Where it helps"))))) { await back.click(); await to(`/nurse/jobs/${id}`); }
+        else await L.go(p, `/nurse/jobs/${id}`);
+      }
+      await p.getByRole("link", { name: "← Other jobs nurses do here" }).click();
+      if (!(await to("/nurse/jobs"))) await L.go(p, "/nurse/jobs");
+    }
+    L.check(days.size === JOBS.length, "every job has a day of its own", `${days.size} different days`);
+
+    // from the list to the skills steps, and from the results to a job and to the whole list
+    await p.getByRole("link", { name: "Start from your skills" }).click();
+    if (!(await to("/nurse/match"))) return;
+    await p.getByLabel("ICU", { exact: true }).check(); await p.getByLabel("3 to 5 years").check();
+    await button(p, "Next").click(); await sleep(100); await button(p, "Next").click(); await sleep(100);
+    await p.getByLabel("Leave the bedside").check(); await button(p, "Show my roles").click(); await sleep(200);
+    const others = section(p, /^Other jobs/);
+    await fitsPhone(L, p, "the results with other jobs");
+    const card = others.locator("li.ct-card").first(), first = squash(await card.getByRole("heading", { level: 3 }).first().innerText());
+    const id = JOBS.find((j) => JOB_FACTS[j].title === first);
+    await card.getByRole("link", { name: /^See a typical day/ }).click();
+    await to(`/nurse/jobs/${id}`);
+    L.check((await h1(p)) === first, `"See a typical day" opens ${first}`, await h1(p));
+    await p.getByRole("link", { name: "See how your skills match" }).click(); await to("/nurse/match");
+    L.check((await h1(p)) === "Roles that use your skills", "and from the job, back to the nurse's own results", await h1(p));
+    await p.getByRole("link", { name: "See all 6 jobs" }).click(); await to("/nurse/jobs");
+    await p.getByRole("link", { name: "← Open roles" }).click(); await to("/nurse");
+    // an unknown job
+    await notFoundCheck(L, p, L.B, "/nurse/jobs/nope");
+  });
+});
+
+// L27 Your time and your manager
+await loop("L27", "Your time and your manager", async (L) => {
+  const np = await L.nurse(), rp = await L.rec();
+  // everything a role page says about the nurse's time and manager
+  const read = async (base, slug) => {
+    await L.go(np, `/nurse/${slug}`, base);
+    const lead = section(np, "Who you'd report to");
+    return { time: await timeFacts(np), lead: (await lead.locator("p").allInnerTexts()).map(squash), team: (await lead.getByRole("heading", { name: "How the team works", exact: true }).count()) === 1, words: squash(await textOf(lead)) };
+  };
+  const all = async () => { const o = {}; for (const base of [L.T, L.N]) for (const r of ROLES) o[`${base === L.N ? "nurse site " : ""}${r.slug}`] = await read(base, r.slug); return o; };
+  const before = await all();
+  for (const [page, f] of Object.entries(before)) {
+    L.check(Object.keys(f.time).join() === TIME.join() && Object.values(f.time).every((t) => t?.length > 10), `${page}: start time, time off, holidays, floating, on call and travel`, JSON.stringify(f.time));
+    L.check(f.lead.length === 2 && f.team && /manager/i.test(f.lead[0]) && /You'd meet/.test(f.lead[0]) && f.lead[1].length > 30, `${page}: who you'd report to, when you'd meet, and how the team works`, f.words);
+    const name = f.words.match(/\b(Mr|Ms|Mrs|Dr)\b\.?|\b[A-Z][a-z]+ [A-Z][a-z]+\b/)?.[0]; // two capitalized words in a row, as in a person's name
+    L.check(!name, `${page}: no manager's name`, `"${name}"`);
+  }
+  for (const r of ROLES) {
+    L.check(JSON.stringify(before[r.slug]) === JSON.stringify(before[`nurse site ${r.slug}`]), `${r.slug}: the same in both copies`, "they differ");
+    // the start time agrees with the shift at the top of the same page
+    await L.go(np, `/nurse/${r.slug}`, L.T);
+    const shift = squash(await np.locator('[aria-label="Role at a glance"] > div').first().innerText()), from = shift.match(/(\d+ [AP]M) to/)?.[1];
+    if (from) L.check(before[r.slug].time["Start time"].startsWith(from), `${r.slug}: the start time agrees with the shift (${from})`, before[r.slug].time["Start time"]);
+    await fitsPhone(L, np, r.slug);
+    // on call is in the commitment form
+    await L.go(np, `/nurse/${r.slug}/apply`, L.T);
+    await answerFit(np);
+    L.check(squash(await textOf(termCard(np, "On call and travel").locator("p"))) === before[r.slug].time["On call and travel"], `${r.slug}: on call is in the commitment form, as on the page`, await textOf(termCard(np, "On call and travel")));
+  }
+
+  // the draft: the same facts, with the two open ones to confirm
+  const ICU = "icu-night-rn", site = [ICU, `nurse site ${ICU}`];
+  const draft = async () => Object.fromEntries(await rp.locator("article.ct-draft section").evaluateAll((ss) => ss.map((s) => [s.querySelector("h2")?.textContent.trim(), [...s.querySelectorAll("p")].map((x) => x.textContent.trim()).join(" ")])));
+  const sameFacts = async (when) => {
+    const d = await draft();
+    for (const label of ["Start time", "Time off", "On call and travel"]) L.check(d[label] === before[ICU].time[label], `${when}: the draft's ${label} is the page's`, d[label] ?? "missing");
+    L.check(d["Who you'd report to"] === before[ICU].lead[0] && d["How the team works"] === before[ICU].lead[1], `${when}: the draft's manager and team are the page's`, `${d["Who you'd report to"]} / ${d["How the team works"]}`);
+    return d;
+  };
+  await L.go(rp, "/recruiter/review", L.T);
+  let d = await sameFacts("at first");
+  L.check(d.Holidays === "To confirm" && d.Floating === "To confirm", "holidays and floating are to confirm at first", `${d.Holidays} / ${d.Floating}`);
+  const item = (label) => rp.locator("ul.ct-confirm > li").filter({ has: rp.getByLabel(label) });
+  const HOLIDAYS = "Three holidays a year, never two in a row.";
+  await item("Holiday rotation").locator("input").fill(HOLIDAYS);
+  L.check((await draft()).Holidays === "To confirm", "still to confirm while the recruiter types", (await draft()).Holidays);
+  await item("Holiday rotation").getByRole("button", { name: "Confirm", exact: true }).click();
+  await item("Floating to other units").getByRole("button", { name: "Not offered", exact: true }).click(); await sleep(100);
+  d = await sameFacts("once confirmed");
+  L.check(d.Holidays === HOLIDAYS && d.Floating === "Not offered", "the draft shows what was confirmed", `${d.Holidays} / ${d.Floating}`);
+  // nothing reaches the nurse's page before the approval
+  for (const base of [L.T, L.N]) L.check(JSON.stringify(await read(base, ICU)) === JSON.stringify(before[ICU]), `${L.at(np.url())} doesn't change before the approval`, JSON.stringify((await read(base, ICU)).time));
+  const payOf = async (p) => squash(await p.locator('section[aria-label="Pay"]').innerText());
+  const payBefore = {};
+  for (const base of [L.T, L.N]) { await L.go(np, `/nurse/${ICU}`, base); payBefore[L.at(np.url())] = await payOf(np); }
+  L.check(Object.values(payBefore).every((x) => /confirmed at offer/.test(x) && !/\$6 an hour/.test(x)), "the night differential isn't on the page before the approval", JSON.stringify(payBefore));
+  await item("Night shift differential").locator("input").fill("$6 an hour");
+  await item("Night shift differential").getByRole("button", { name: "Confirm", exact: true }).click();
+  await item("Sign-on bonus").locator("input").fill("none"); // typed, not pressed: reads the same as "Not offered"
+  await item("Sign-on bonus").getByRole("button", { name: "Confirm", exact: true }).click();
+  await rp.getByRole("button", { name: /^Approve/ }).click();
+  if (!L.check(await until(async () => /final OK/i.test(await h1(rp)), 4000), "approved", await h1(rp))) return;
+  for (const base of [L.T, L.N]) {
+    await L.go(np, `/nurse/${ICU}`, base);
+    const paid = await payOf(np);
+    L.check(/Night differential: \$6 an hour\. No sign-on bonus\./.test(paid) && !/confirmed at offer/.test(paid), `${L.at(np.url())}: the confirmed differential and no bonus`, paid);
+    await L.go(np, "/nurse/ed-rn", base);
+    L.check(/confirmed at offer/.test(await payOf(np)), `${L.at(np.url())}: another role's pay doesn't change`, await payOf(np));
+  }
+
+  // the nurse's side, through the preview and on both copies
+  await rp.getByRole("link", { name: "Preview as a nurse" }).click();
+  await rp.waitForURL((u) => L.T.path(u.href) === `/nurse/${ICU}`, { timeout: 5000 }).catch(() => {}); await ready(rp);
+  const seen = await timeFacts(rp);
+  L.check(seen.Holidays === HOLIDAYS, "the preview shows the recruiter's holidays answer", seen.Holidays);
+  const after = await all();
+  for (const [page, f] of Object.entries(after)) {
+    if (!site.includes(page)) { L.check(JSON.stringify(f) === JSON.stringify(before[page]), `${page} doesn't change`, JSON.stringify(f.time)); continue; }
+    L.check(f.time.Holidays === HOLIDAYS, `${page}: the recruiter's holidays answer`, f.time.Holidays);
+    L.check(/^None\b|don.t float|no floating/i.test(f.time.Floating) && !/step-down/i.test(f.time.Floating), `${page}: no floating`, f.time.Floating);
+    L.check(["Start time", "Time off", "On call and travel"].every((x) => f.time[x] === before[page].time[x]) && f.words === before[page].words, `${page}: the rest stays`, JSON.stringify(f));
+  }
+  // and nothing the nurse reads next says otherwise
+  for (const base of [L.T, L.N]) {
+    await L.go(np, `/nurse/${ICU}/prep`, base);
+    const ask = (await section(np, "Questions to ask them").locator("li").allInnerTexts()).map(squash).filter((x) => /float/i.test(x));
+    L.check(!ask.length, `${L.at(np.url())}: no question about floating once the hospital says there is none`, ask.join(" / "));
+  }
+  // Reset
+  await L.go(rp, "/recruiter/review", L.T);
+  await rp.getByRole("button", { name: "Reset this demo" }).click();
+  L.check(await until(async () => (await draft()).Holidays === "To confirm" && (await draft()).Floating === "To confirm", 3000), "Reset leaves both to confirm again", JSON.stringify(await draft().catch(() => null)));
+  L.check(JSON.stringify(await all()) === JSON.stringify(before), "Reset brings the samples back on every role page", "a page still differs");
+});
+
 
 // =====================================================================
 // X1 every link on every page resolves (crawl from /, with an application sent so the status links show)
@@ -2176,8 +2433,8 @@ await loop("X2", "Not-found page", async (L) => {
   for (const base of [L.T, L.N]) for (const path of ["/nope", "/nurse/nope", "/recruiter/nope"]) await notFoundCheck(L, p, base, path);
 });
 
-// X3 layout at 390 px: nothing wider than the screen (beyond the spec: INFO)
-await loop("X3", "No sideways scroll at 390px", async (L) => {
+// X3 layout at 390 px, and each page at 360 px: nothing wider than the screen (beyond the spec: INFO)
+await loop("X3", "No sideways scroll at 390px and 360px", async (L) => {
   const p = await L.nurse();
   await applyAs(L, p, "icu-night-rn", "Morgan X2layout");
   L.nav.clear();
@@ -2186,6 +2443,10 @@ await loop("X3", "No sideways scroll at 390px", async (L) => {
     await p.goto(url); await ready(p);
     const w = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
     L.check(w.sw <= w.cw + 1, `${path} fits 390px`, `page is ${w.sw}px wide`);
+    await p.setViewportSize({ width: 360, height: 800 }); await sleep(60);
+    const n = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+    L.check(n.sw <= n.cw + 1, `${path} fits 360px`, `page is ${n.sw}px wide`);
+    await p.setViewportSize(NURSE_VP);
   }
   // and in every state a person can reach
   await tour(L, NURSE_VP, async (q, label) => {

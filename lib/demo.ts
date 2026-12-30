@@ -44,7 +44,7 @@ export const ROLES: Role[] = [
       "You hand off at 7 AM. The charge nurse covers your break.",
     ],
     time: [
-      { id: "start", label: "Start time", text: "7 PM, or 7:30 PM if you agree it with the manager before you start." },
+      { id: "start", label: "Start time", text: "7 PM. You can arrange a 7:30 PM start with the manager, and the charge nurse takes your handoff." },
       { id: "off", label: "Time off", text: "24 paid days in your first year. The schedule is posted 6 weeks ahead, and you can swap shifts." },
       { id: "holiday", label: "Holidays", text: "You work every other major holiday." },
       { id: "float", label: "Floating", text: "To step-down only, about once a month." },
@@ -250,13 +250,21 @@ export function reset() {
 
 // "Your time" for a role page. Once a recruiter has approved the ICU draft in this browser, their answers replace the sample ones.
 export const REVIEWED = "icu-night-rn";
-const NOT_OFFERED: Record<string, string> = { holiday: "No holiday rotation.", float: "None. You stay on this unit." };
+const NOT_OFFERED: Record<string, string> = { holiday: "No holiday rotation.", float: "None. You stay on this unit.", diff: "No night differential.", bonus: "No sign-on bonus." };
+const notOffered = (said: string) => /^(not offered|none|no|n\/a)\.?$/i.test(said);
 export function roleTime(r: Role, store: Store) {
   if (r.slug !== REVIEWED || !store.approved) return r.time;
   return r.time.map((t) => {
     const said = store.facts[t.id];
-    return said ? { ...t, text: said === "Not offered" ? NOT_OFFERED[t.id] ?? said : said } : t;
+    return said ? { ...t, text: notOffered(said) ? NOT_OFFERED[t.id] ?? said : said } : t;
   });
+}
+export const PAY_NOTE = "Night and weekend differentials are confirmed at offer.";
+export function rolePayNote(r: Role, store: Store) {
+  const { diff, bonus } = store.facts;
+  if (r.slug !== REVIEWED || !store.approved || !diff || !bonus) return PAY_NOTE;
+  const end = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
+  return [notOffered(diff) ? NOT_OFFERED.diff : end(`Night differential: ${diff}`), notOffered(bonus) ? NOT_OFFERED.bonus : end(`Sign-on bonus: ${bonus}`)].join(" ");
 }
 
 // schema.org JobPosting for the public role page (findability, Q27)

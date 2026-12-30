@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { load, roleBySlug, roleTime } from "@/lib/demo";
+import { PAY_NOTE, load, roleBySlug, rolePayNote, roleTime } from "@/lib/demo";
 
 // "What it asks of your time" on the role page: start times, time off, holidays, floating, on call and travel.
 export default function RoleTime({ slug }: { slug: string }) {
@@ -13,4 +13,11 @@ export default function RoleTime({ slug }: { slug: string }) {
       {time.map((t) => <div key={t.id}><h3 className="ct-label">{t.label}</h3><p>{t.text}</p></div>)}
     </div>
   );
+}
+
+// Under the pay range: the night differential and bonus, once a recruiter has confirmed them.
+export function PayNote({ slug }: { slug: string }) {
+  const [note, setNote] = useState(PAY_NOTE);
+  useEffect(() => setNote(rolePayNote(roleBySlug(slug), load())), [slug]);
+  return <>{note}</>;
 }

@@ -91,6 +91,7 @@ export default function Review() {
         </article>
         <aside className="ct-card ct-panel" aria-label="Items to confirm">
           <h2>{left === 0 ? "Everything is confirmed" : `${left} item${left === 1 ? "" : "s"} to confirm`}</h2>
+          <p className="ct-small ct-muted">Your answers show on the nurse page once you approve. Until then, this prototype shows sample ones there.</p>
           <ul className="ct-confirm">
             {OPEN.map((o) => (
               <li key={o.id} className={done[o.id] ? "ct-resolved" : ""}>

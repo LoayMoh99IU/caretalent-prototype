@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { NurseShell } from "@/components/proto/Shell";
 import RoleSkills from "@/components/proto/RoleSkills";
-import RoleTime from "@/components/proto/RoleTime";
+import RoleTime, { PayNote } from "@/components/proto/RoleTime";
 import ShiftVideo from "@/components/proto/ShiftVideo";
 import SourceTracker from "@/components/proto/SourceTracker";
 import { HOSPITAL, ROLES, jobPosting, pay, roleBySlug } from "@/lib/demo";
@@ -23,7 +23,7 @@ export default function RolePage({ params }: { params: { slug: string } }) {
         <section className="ct-pay ct-navy" aria-label="Pay">
           <span className="ct-label">Pay</span>
           <span className="ct-pay-value">{pay(r)}</span>
-          <span className="ct-muted ct-small">Based on years of experience. Night and weekend differentials are confirmed at offer.</span>
+          <span className="ct-muted ct-small">Based on years of experience. <PayNote slug={r.slug} /></span>
         </section>
         <section className="ct-card ct-facts" aria-label="Role at a glance">
           <div><h2 className="ct-label">Shift</h2><p>{r.shift}</p></div>

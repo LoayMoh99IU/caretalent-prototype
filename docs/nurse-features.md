@@ -12,7 +12,7 @@ Asked for by Loay for the clickable prototype. Everything runs in the browser wi
 | Day-in-the-life video | role page; recruiters add it under Role pages | Six scenes of a shift. | There's no footage, so it's a storyboard marked as a sample. The scenes double as a list of what to film. |
 | Assigned prep guide | status page; recruiters send it from Applicants | A short read before the interview, and "I've read it". | One applicant at a time, with None as the default for real picks. New applications start with a sample one, so the page can be seen filled in. |
 | Other jobs nurses do here | `/nurse/jobs`, `/nurse/jobs/{job}`; from the open roles, the skills results and the guides | Six jobs in the same hospital, from charge nurse to informatics. Each has a typical day, how it feels next to bedside (pace, how you think, time with people), and what people don't expect. | Added after the first nurse call. Bedside jobs feel much alike to a nurse who has one, so a day in the life helps most with jobs they haven't done. Samples, so nobody can apply. **No nurse in these jobs has checked the days yet.** |
-| What it asks of your time | role page; ICU's holidays and floating come from the recruiter's review | Start times, time off, holidays, floating, on call and travel, next to the shift. On call is in the commitment form too. | Added after the first nurse call. Once a recruiter approves the ICU draft, their answers show on the nurse page in the same browser. |
+| What it asks of your time | role page; ICU's holidays, floating, night differential and bonus come from the recruiter's review | Start times, time off, holidays, floating, on call and travel, next to the shift. On call is in the commitment form too. | Added after the first nurse call. Once a recruiter approves the ICU draft, their answers show on the nurse page in the same browser. |
 | Who you'd report to | role page and the recruiter's draft | The manager's job, background and when you'd meet, then how the team works. | Added after the first nurse call. A role and a background, never a name, so no person is put on a public page. Ask recruiters if they'd publish it. |
 | Talk instead of type | `/nurse/talk` | The page asks four questions out loud and fills in the skills steps from the answers, for the nurse to check. | Word matching, no AI. Typing and tapping always work. |
 
@@ -25,7 +25,7 @@ The discovery log (Q25) left voice and video out over bias and legal risk. Befor
 
 ## What stays in one browser
 
-Skills answers, checklist ticks, which roles show a video, the guides a recruiter sends, and the holidays and floating they confirm are kept in the browser. A recruiter's change therefore shows on the nurse side of the same browser, not on another device. That needs a database change, which hasn't been made.
+Skills answers, checklist ticks, which roles show a video, the guides a recruiter sends, and the answers they confirm on the draft are kept in the browser. A recruiter's change therefore shows on the nurse side of the same browser, not on another device. That needs a database change, which hasn't been made.
 
 ## What to ask nurses about the career toolkit
 

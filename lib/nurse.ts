@@ -140,7 +140,7 @@ export const FEEL: { id: keyof Path["feel"]; label: string }[] = [
 ];
 export const PATHS: Path[] = [
   {
-    id: "charge", title: "Charge nurse", what: "Runs the shift: assignments, admissions and backup for the team.", schedule: "Same shifts as the unit, every third weekend.", skills: ["prioritize", "handoff", "rapid", "precept", "charge"], bedside: true, stepUp: true,
+    id: "charge", title: "Charge nurse", what: "Runs the shift: assignments, admissions and backup for the team.", schedule: "Same shifts and weekends as the unit.", skills: ["prioritize", "handoff", "rapid", "precept", "charge"], bedside: true, stepUp: true,
     day: [
       { time: "Start", text: "You hear what the last shift is worried about, then split the patients between the nurses." },
       { time: "First hours", text: "You find beds for admissions, join rounds and help whoever is falling behind." },
@@ -417,7 +417,7 @@ export const PREP: Record<string, Prep> = {
       "How often does a nurse here take three patients?",
       "Which weekends would I work first?",
       "Who decides when I'm ready to be on my own?",
-      "When nurses float to step-down, how are they shown the unit?",
+      "What do new nurses here find hardest in their first month?",
     ],
   },
   "ed-rn": {
