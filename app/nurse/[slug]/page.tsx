@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NurseShell } from "@/components/proto/Shell";
+import RoleSkills from "@/components/proto/RoleSkills";
 import SourceTracker from "@/components/proto/SourceTracker";
 import { HOSPITAL, ROLES, jobPosting, pay, roleBySlug } from "@/lib/demo";
 
@@ -36,6 +37,7 @@ export default function RolePage({ params }: { params: { slug: string } }) {
           <h2>What the interview looks like</h2>
           <ol className="ct-steps">{r.interview.map((s) => <li key={s}>{s}</li>)}</ol>
         </section>
+        <RoleSkills slug={r.slug} />
         <section className="ct-section">
           <h2>Before you apply</h2>
           <p className="ct-muted">You&apos;ll answer these first. Only the license question is required to apply.</p>
