@@ -1,0 +1,34 @@
+# Every push to `main` here opens (or updates) one pull request in LoayMoh99IU/caretalent-mvp.
+# Merging that pull request is what publishes to prototype.caretalentai.com.
+# Needs the Actions secret MVP_TOKEN: a fine-grained token for caretalent-mvp only, with
+# read and write access to Contents, Pull requests and Workflows.
+name: Open release PR in caretalent-mvp
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+jobs:
+  release-pr:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ secrets.MVP_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The MVP_TOKEN secret is missing, so no pull request was opened."
+            exit 1
+          fi
+          gh auth setup-git
+          bash scripts/release-pr.sh
