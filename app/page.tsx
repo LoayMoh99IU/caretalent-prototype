@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PathArt } from "@/components/proto/Art";
 import { Logo } from "@/components/proto/Shell";
 import MyApplicationLink from "@/components/proto/MyApplicationLink";
 import OpenRoles from "@/components/proto/OpenRoles";
@@ -16,13 +17,16 @@ function TeamHome() {
         <div className="ct-wrap ct-top-row"><Logo /><MyApplicationLink className="ct-nav-link" /></div>
       </header>
       <main id="main" className="ct-wrap ct-main">
+        <div className="ct-heroart">
         <div className="ct-hero">
           <p className="ct-eyebrow">Clickable prototype · Dec 2026</p>
-          <h1>Role pages that show nurses the real job, and show hospitals what each job board brings.</h1>
+          <h1>Role pages that show nurses <span className="ct-accent">the real job</span>, and show hospitals what each job board brings.</h1>
           <p className="ct-lead">
             Pick a side to try it. What you do on one side shows up on the other, even on another device, so you can apply
             as a nurse and then find yourself in the recruiter&apos;s list.
           </p>
+        </div>
+        <PathArt />
         </div>
         <div className="ct-cards">
           <Link href="/nurse/icu-night-rn" className="ct-card ct-entry">
@@ -38,7 +42,7 @@ function TeamHome() {
             <span className="ct-go">Open the recruiter view →</span>
           </Link>
         </div>
-        <section className="ct-card ct-ask" aria-labelledby="ask">
+        <section className="ct-card ct-ask ct-navy" aria-labelledby="ask">
           <h2 id="ask">On a customer call, ask them to rank</h2>
           <ol>
             <li>Reviewing an AI-drafted role page before it goes live</li>
@@ -51,6 +55,7 @@ function TeamHome() {
           The earlier prototype (programmatic ads, A/B tests, ad-spend ROI) is still at <Link href="/v1">/v1</Link>.
         </p>
       </main>
+      <div className="ct-footband" />
     </>
   );
 }

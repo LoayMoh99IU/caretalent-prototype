@@ -17,7 +17,7 @@ export default function SentGuidePage({ params }: { params: { id: string } }) {
       <article className="ct-role">
         <div className="ct-headblock">
           <p className="ct-muted"><BackToApplication /></p>
-          <p><span className="ct-chip ct-flag">Sample guide</span></p>
+          <p><span className="ct-chip ct-tag">Sample guide</span></p>
           <h1>{g.title}</h1>
           <p className="ct-lead">{g.lead}</p>
         </div>

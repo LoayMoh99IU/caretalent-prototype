@@ -40,10 +40,10 @@ export function RecruiterShell({ active, children }: { active: string; children:
         </nav>
       </header>
       <main id="main" className="ct-wrap ct-main">{children}</main>
-      <footer className="ct-wrap ct-foot">
-        Recruiter view · <Link href="/nurse">See the nurse view</Link>
-        <MyApplicationLink before=" · " label="Your test application, as the nurse sees it" /> · Prepared by Loay Mahmoud
-      </footer>
+      <footer className="ct-footband"><div className="ct-wrap ct-foot">
+        <span>Recruiter view · <Link href="/nurse">See the nurse view</Link>
+        <MyApplicationLink before=" · " label="Your test application, as the nurse sees it" /> · Prepared by Loay Mahmoud</span>
+      </div></footer>
     </>
   );
 }
@@ -62,10 +62,10 @@ export function NurseShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main id="main" className="ct-wrap ct-main ct-narrow">{children}</main>
-      <footer className="ct-wrap ct-foot ct-narrow">
-        <span className="ct-powered">Powered by <LogoImage width={120} /></span>
+      <footer className="ct-footband"><div className="ct-wrap ct-foot ct-narrow">
+        <span className="ct-powered">Powered by <LogoImage /></span>
         <MyApplicationLink label="Your application status" />
-      </footer>
+      </div></footer>
     </>
   );
 }

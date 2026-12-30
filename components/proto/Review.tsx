@@ -75,7 +75,7 @@ export default function Review() {
     <div className="ct-review">
       <div className="ct-head">
         <span className="ct-chip ct-flag">AI draft · needs your approval</span>
-        <h1>{r.title}, Medical ICU</h1>
+        <h1 className="ct-rule">{r.title}, Medical ICU</h1>
         <p className="ct-lead">Drafted from your job description and intake call. The AI used only the facts you gave; anything missing is marked To confirm instead of guessed.</p>
       </div>
       <div className="ct-split">

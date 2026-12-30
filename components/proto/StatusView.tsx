@@ -68,11 +68,11 @@ function Application({ mine, guide, onRead, sample }: { mine: Applicant; guide: 
   return (
     <div className="ct-status">
       <div>
-      {sample && <p className="ct-gapbelow"><span className="ct-chip ct-flag">Sample application</span></p>}
+      {sample && <p className="ct-gapbelow"><span className="ct-chip ct-tag">Sample application</span></p>}
       <p className="ct-eyebrow">{sample ? "A made-up nurse, Jamie Rivera" : "Your application"}</p>
       <h1>{r.title} at {HOSPITAL.name}</h1>
       </div>
-      <div className="ct-callout ct-good" role="status">
+      <div className="ct-callout ct-pale ct-news" role="status">
         {status === "received" && <>Thanks, {mine.name.split(" ")[0]}. Your application arrived. The recruiter will update you within 24 hours, and we&apos;ve emailed you this private link (in the real product).</>}
         {status === "qualified" && <>Good news: the team reviewed your application and wants to move forward. Expect a call about next steps.</>}
         {status === "interview" && <>You&apos;re invited to interview. Check the prep guide below.</>}
@@ -89,7 +89,7 @@ function Application({ mine, guide, onRead, sample }: { mine: Applicant; guide: 
       </ol>
       {sent && status !== "rejected" && status !== "hired" && (
         <section className="ct-card ct-section" aria-labelledby="sent">
-          {guide.sample && <p><span className="ct-chip ct-flag">Sample</span></p>}
+          {guide.sample && <p><span className="ct-chip ct-tag">Sample</span></p>}
           <h2 id="sent">Your recruiter sent you a short guide</h2>
           <p><Link href={sent.href(r.slug)}>{sent.label}</Link>. {sent.why}</p>
           <label className="ct-check"><input type="checkbox" checked={guide.read} onChange={(e) => onRead(e.target.checked)} /> I&apos;ve read it</label>

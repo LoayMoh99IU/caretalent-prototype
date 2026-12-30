@@ -16,7 +16,7 @@ export default function Links() {
   return (
     <>
       <div className="ct-head">
-        <h1>A link for each job board</h1>
+        <h1 className="ct-rule">A link for each job board</h1>
         <p className="ct-lead">Paste each link into that board&apos;s posting. Every visit and application is credited to the board it came from, so the dashboard can show what each one brings. You keep your own job board accounts.</p>
       </div>
       <div className="ct-stack">

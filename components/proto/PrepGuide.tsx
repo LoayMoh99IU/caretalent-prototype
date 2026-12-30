@@ -33,7 +33,7 @@ export default function PrepGuide({ slug }: { slug: string }) {
     <div className="ct-status">
       <div className="ct-headblock">
         <p className="ct-muted"><Link href={`/nurse/${r.slug}`}>← {r.title}</Link></p>
-        <h1>Get ready for your interview</h1>
+        <h1>Get ready for <span className="ct-accent">your interview</span></h1>
         <p className="ct-lead">{r.title} at {HOSPITAL.name}. General tips next to this hospital&apos;s own steps. Nothing here is scored, and the hospital can&apos;t see what you do on this page.</p>
       </div>
 

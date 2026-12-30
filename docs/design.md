@@ -19,9 +19,16 @@ v2, Dec 20, 2026. Follows `product-brief.md` (v2) and `discovery-log.md` (Q1–1
   - The horizontal logo goes in the app header, at 120 px wide or more. Below 120 px, use the mark alone, at 24 px or more.
   - On dark fills, use the all-white logo. Never recolor, stretch, add effects, or place the full-color mark on teal, blue or violet.
   - Clear space on every side is at least the height of the "C".
-- **Role pages:** the **hospital's** logo and name lead. CareTalent appears only as a "Powered by" footer with the horizontal logo at 120 px (Q42). The mark is never set beside "CareTalent AI" typed in another font.
+- **Role pages:** the **hospital's** logo and name lead. CareTalent appears only as a "Powered by" footer with the horizontal logo at 120 px or more (Q42). The mark is never set beside "CareTalent AI" typed in another font.
 - **Files:** `public/caretalent-logo.png` is the full-color horizontal logo from the brand guidelines document, and `app/icon.png` (browser tab icon) is its mark. Swap in the SVGs from Stephanie's Logos folder when they're at hand.
-- **Imagery:** flat brand illustrations, never stock photos. Use them in empty states and on the marketing-facing admin login only. Role pages show the hospital's logo, and the recruiter may drop in a unit photo later (TBD, v1.1).
+- **Imagery:** flat brand illustrations, never stock photos. Use them in empty states and on the marketing-facing admin login only. The drawings in `components/proto/Art.tsx` were made for the prototype and can be swapped for the brand's own. Role pages show the hospital's logo, and the recruiter may drop in a unit photo later (TBD, v1.1).
+- **Theme** (Dec 30, after the brand guide and caretalentai.com), the same on the nurse and recruiter pages:
+  - A soft teal and violet wash behind each page's heading, fading into off-white. It's a tint of the brand teal and violet, weak enough that slate text on it keeps 4.5:1.
+  - The brand gradient as an accent only: a few words of a landing headline, a short bar under a page title, the line on top of the pay block, progress bars, and the line that closes every page.
+  - Near-black navy blocks for the few things that matter most: pay on a role page, and the video screen.
+  - Small uppercase labels in deep teal on white, and icons in deep teal on pale teal tiles.
+  - "Sample" and "Idea we're testing" are pale teal tags. Amber is kept for things that need attention.
+  - The buttons stay solid royal blue with 12 px corners, as in the brand guide. The company site uses gradient pills.
 - **Voice:** plain, honest and second person. The nurse side doesn't use "recruiting" hype. Sentence case for headings and buttons.
 
 ## 3. Design tokens
@@ -34,8 +41,8 @@ Put these in `lib/tokens.css` as CSS custom properties, mapped into Tailwind's t
 |---|---|---|---|
 | `--ct-primary` | #364AE2 | Buttons, links, focus ring, key highlights | White on it 6.5:1 ✓ |
 | `--ct-primary-hover` | #2563EB | Button hover (gradient blue) | White on it 5.2:1 ✓ |
-| `--ct-teal` | #00B4A6 | Large color blocks, illustration, progress bars. **Never text on white** | 2.6:1 on white ✗ (text not allowed) |
-| `--ct-teal-deep` | #008075 | Small labels and icons **on white only** | 4.8:1 on white ✓; 4.5:1 on off-white ✗ (use on white) |
+| `--ct-teal` | #00B4A6 | Large color blocks, illustration, small labels on navy (7.1:1). **Never text on white** | 2.6:1 on white ✗ (text not allowed) |
+| `--ct-teal-deep` | #008075 | Small labels and icons **on white only** | 4.8:1 on white ✓; 4.5:1 on off-white ✗ (use on white); icons on pale teal 4.3:1 ✓ (3:1 needed) |
 | `--ct-violet` | #7C3AED | End of the gradient; rare accent | 5.7:1 on white ✓ |
 | `--ct-indigo` | #5B4BDB | Gradient step | — |
 | `--ct-teal-pale` | #DEF7F5 | Callouts, card tints, section bands | Slate text on it 5.4:1 ✓ |
@@ -45,6 +52,7 @@ Put these in `lib/tokens.css` as CSS custom properties, mapped into Tailwind's t
 | `--ct-border` | #DEE2ED | Borders, dividers, table lines (decoration only) | — |
 | `--ct-surface` | #FFFFFF | Cards, forms | — |
 | `--ct-gradient` | linear-gradient(90deg, #00B4A6, #2563EB, #5B4BDB, #7C3AED) | Thin highlight bars, hero band on admin login, the "AI" in the logo. Never behind body text | — |
+| `--ct-gradient-text` | linear-gradient(90deg, #008075, #2563EB, #5B4BDB, #7C3AED) | Accent words in an h1 only. It starts at deep teal, because teal is too light to read | 3:1 or more on the wash (28 px and up) ✓ |
 
 **Status colors (proposed, not in the brand guide):**
 
@@ -76,7 +84,7 @@ The phone size for h1 is proposed, because the guide gives desktop sizes only. S
 
 - **Radius:** 12 px for cards, buttons, inputs and images. Pills are fully rounded, for tags and status chips.
 - **Spacing scale:** 4, 8, 16, 24, 32, 48 px. No other values.
-- **Elevation (proposed):** a 1 px `--ct-border` line by default. One soft shadow (`0 1px 2px rgba(14,18,37,.06), 0 4px 12px rgba(14,18,37,.06)`) for popovers and sticky apply bars only.
+- **Elevation (proposed):** a 1 px `--ct-border` line by default. One soft shadow (`0 1px 2px rgba(14,18,37,.06), 0 4px 12px rgba(14,18,37,.06)`) for popovers and sticky apply bars only. Primary buttons, and cards under the pointer, get a light royal blue one (`--ct-lift`).
 - **Touch targets:** at least 44×44 px.
 
 ## 4. Site map
@@ -161,7 +169,7 @@ Order (Q25):
 No "To confirm" markers ever show on a public page; the server refuses to publish while any remain.
 
 ### 6.2 Apply flow
-One question or group per screen on phones, with a progress bar in `--ct-teal` (decoration) and a step count in text ("Step 2 of 4"). Back keeps answers. Errors appear inline under the field, and on submit a summary at the top links to each error.
+One question or group per screen on phones, with a progress bar in `--ct-gradient` (decoration) and a step count in text ("Step 2 of 4"). Back keeps answers. Errors appear inline under the field, and on submit a summary at the top links to each error.
 
 ### 6.3 Done and status page
 - A status timeline: Received → Reviewed → Interview → Decision, with dates.

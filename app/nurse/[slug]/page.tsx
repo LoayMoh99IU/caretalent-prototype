@@ -18,13 +18,13 @@ export default function RolePage({ params }: { params: { slug: string } }) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jobPosting(r)) }} />
       <article className="ct-role">
         <p className="ct-muted">{HOSPITAL.name} · {HOSPITAL.city}, {HOSPITAL.state}</p>
-        <h1>{r.title}</h1>
-        <section className="ct-pay" aria-label="Pay">
+        <h1 className="ct-rule">{r.title}</h1>
+        <section className="ct-pay ct-navy" aria-label="Pay">
           <span className="ct-label">Pay</span>
           <span className="ct-pay-value">{pay(r)}</span>
           <span className="ct-muted ct-small">Based on years of experience. Night and weekend differentials are confirmed at offer.</span>
         </section>
-        <section className="ct-facts" aria-label="Role at a glance">
+        <section className="ct-card ct-facts" aria-label="Role at a glance">
           <div><h2 className="ct-label">Shift</h2><p>{r.shift}</p></div>
           <div><h2 className="ct-label">Unit</h2><p>{r.unit}</p></div>
           <div><h2 className="ct-label">Nurse to patient ratio</h2><p>{r.ratio}</p></div>
@@ -46,7 +46,7 @@ export default function RolePage({ params }: { params: { slug: string } }) {
           <p className="ct-muted">You&apos;ll answer these first. Only the license question is required to apply.</p>
           <ul className="ct-fitlist">
             {r.fit.map((f) => (
-              <li key={f.id}><span>{f.text}</span><span className={`ct-chip ${f.kind === "license" ? "ct-req" : "ct-flag"}`}>{f.kind === "license" ? "Required" : "Helps us match you"}</span></li>
+              <li key={f.id}><span>{f.text}</span><span className={`ct-chip ${f.kind === "license" ? "ct-req" : "ct-tag"}`}>{f.kind === "license" ? "Required" : "Helps us match you"}</span></li>
             ))}
           </ul>
         </section>

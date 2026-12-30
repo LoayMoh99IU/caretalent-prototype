@@ -1163,15 +1163,17 @@ await loop("L16", "Skip to content", async (L) => {
   reportOnce(L, m);
 });
 
-// L17 Brand (design.md sections 2, 3.1, 3.2 and 3.3)
+// L17 Brand (design.md sections 2, 3.1, 3.2 and 3.3, and the contrast in section 11)
 // Colors as in the table in section 3.1, the proposed status colors included.
 const PALETTE = {
   "#364AE2": "primary", "#2563EB": "primary-hover", "#00B4A6": "teal", "#008075": "teal-deep", "#7C3AED": "violet", "#5B4BDB": "indigo",
   "#DEF7F5": "teal-pale", "#0E1225": "ink", "#566376": "slate", "#F4F6FA": "bg", "#DEE2ED": "border", "#FFFFFF": "surface",
   "#B42318": "danger", "#FEF3F2": "danger-bg", "#8A5A00": "warning", "#FFF4E0": "warning-bg", "#027A48": "success", "#ECFDF3": "success-bg",
 };
+// The two gradients in the table, and the tints the wash behind the headings may be made of (any strength; realContrast says if it's too much).
+const GRADIENT = ["#00B4A6", "#2563EB", "#5B4BDB", "#7C3AED"], GRADIENT_TEXT = ["#008075", ...GRADIENT.slice(1)], WASH = ["#00B4A6", "#7C3AED"];
 // Runs in the page. Left out: the browser's own checkbox and the file input's "Choose file" button.
-function inspectBrand({ palette, desktop }) {
+function inspectBrand({ palette, desktop, gradient, gradientText, wash }) {
   const out = []; const bad = (s) => out.push(s);
   const parse = (c) => { const n = (c.match(/[\d.]+/g) || []).map(Number); return /^rgba?\(/.test(c) ? { r: n[0], g: n[1], b: n[2], a: n[3] ?? 1 } : null; };
   const hex = ({ r, g, b }) => "#" + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -1184,6 +1186,26 @@ function inspectBrand({ palette, desktop }) {
     if (v.a === 0) return;
     if (v.a < 1 || !palette.includes(hex(v))) bad(`${what} of ${name(e)} is ${hex(v)}${v.a < 1 ? ` at ${v.a}` : ""}, not in the palette`);
   };
+  // Gradients (section 3.1): thin accent bars in --ct-gradient, accent words in --ct-gradient-text, and the wash, whose layer is the body's own.
+  const linear = (image) => { const k = image.match(/^linear-gradient\(90deg, (rgb\([^)]*\)(?:, )?)+\)$/) && image.match(/rgb\([^)]*\)/g).map((c) => hex(parse(c))); return k ? k.join() : image; };
+  const checkGradient = (cs, what, box) => {
+    const image = cs.backgroundImage;
+    if (image === "none") return;
+    const parts = image.match(/rgba?\([^)]*\)/g) ?? [];
+    if (what === "body::after" && !/url\(/.test(image) && parts.length && parts.every((c) => wash.includes(hex(parse(c))) && parse(c).a < 1)) return;
+    if (linear(image) !== gradient.join()) bad(`${what} has the background ${linear(image)}, not the brand gradient`);
+    else if (!(box <= 8)) bad(`${what} has the brand gradient ${box} px high, not as a thin bar`);
+  };
+  // Accent words: clear text with the gradient showing through it. Only in an h1, only some of its words, only in the text gradient's own stops.
+  const accent = (cs) => (cs.backgroundClip === "text" || cs.webkitBackgroundClip === "text") && parse(cs.color)?.a === 0;
+  const checkAccent = (e, cs) => {
+    const h = e.closest("h1");
+    if (!h) bad(`gradient words ${name(e)} aren't in an h1`);
+    else if (h.textContent.trim() === e.textContent.trim()) bad(`all of the h1 is in gradient words (${name(e)}), not a few of them`);
+    if (linear(cs.backgroundImage) !== gradientText.join()) bad(`gradient words ${name(e)} are in ${linear(cs.backgroundImage)}, not the text gradient ${gradientText.join()}`);
+    const need = parseFloat(cs.fontSize) >= 24 ? 3 : 4.5;
+    for (const c of gradientText) contrast(`rgb(${[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(", ")})`, e, "gradient", need, e.parentElement);
+  };
   const backdrop = (e) => {
     const layers = [];
     for (let x = e; x; x = x.parentElement) {
@@ -1194,10 +1216,10 @@ function inspectBrand({ palette, desktop }) {
     }
     return layers.reverse().reduce((u, t) => over(t, u), { r: 255, g: 255, b: 255, a: 1 });
   };
-  const contrast = (c, e, what) => {
-    const bg = backdrop(e), fg = over(parse(c), bg), a = lum(fg), b = lum(bg);
+  const contrast = (c, e, what, need = 4.5, on = e) => {
+    const bg = backdrop(on), fg = over(parse(c), bg), a = lum(fg), b = lum(bg);
     const k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    if (k < 4.5) bad(`${what} of ${name(e)} has contrast ${k.toFixed(2)}:1 (${hex(fg)} on ${hex(bg)})`);
+    if (k < need) bad(`${what} of ${name(e)} has contrast ${k.toFixed(2)}:1 (${hex(fg)} on ${hex(bg)})`);
   };
   const shown = [...document.body.querySelectorAll("*")].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !["SCRIPT", "STYLE", "OPTION"].includes(e.tagName) && !e.closest("next-route-announcer") && e.getBoundingClientRect().width > 0);
   let labels = 0;
@@ -1211,9 +1233,23 @@ function inspectBrand({ palette, desktop }) {
       inPalette(cs.backgroundColor, "background", e);
       for (const s of ["Top", "Right", "Bottom", "Left"]) if (parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== "none") inPalette(cs[`border${s}Color`], "border", e);
     }
+    const words = accent(cs);
+    if (!words) checkGradient(cs, name(e), e.getBoundingClientRect().height);
+    for (const part of ["::before", "::after"]) {
+      const ps = getComputedStyle(e, part);
+      if (ps.content === "none" || ps.content === "normal" || ps.display === "none") continue;
+      checkGradient(ps, name(e) + part, parseFloat(ps.height));
+      inPalette(ps.backgroundColor, `background of ${part}`, e);
+      if (!/^""/.test(ps.content)) { inPalette(ps.color, `text of ${part}`, e); contrast(ps.color, e, `text of ${part}`); }
+    }
+    if (e.ownerSVGElement) { // drawings and icons; an icon tile's lines need 3:1
+      const line = /^(M[-\d. ]+[lhvLHV][-\d. ]+)+$/.test(e.getAttribute("d") ?? ""); // single straight lines have nothing to fill
+      for (const s of line ? ["stroke"] : ["fill", "stroke"]) if (cs[s] !== "none") inPalette(cs[s], s, e);
+      if (e.closest(".ct-tile")) contrast(cs.stroke, e, "icon", 3);
+    }
     if (text) {
-      inPalette(cs.color, "text", e);
-      contrast(cs.color, e, "text");
+      if (words) checkAccent(e, cs);
+      else { inPalette(cs.color, "text", e); contrast(cs.color, e, "text"); }
       if (e.matches("[placeholder]") && !e.value) { const c = getComputedStyle(e, "::placeholder").color; inPalette(c, "placeholder", e); contrast(c, e, "placeholder"); }
       // --- type
       const fam = cs.fontFamily.split(",").map((f) => f.trim().replace(/["']/g, ""));
@@ -1251,15 +1287,113 @@ function inspectBrand({ palette, desktop }) {
   }
   return { out: [...new Set(out)], labels, fonts: document.head.innerHTML.replaceAll("&amp;", "&"), icon: document.querySelector('link[rel="icon"]')?.href ?? "" };
 }
+const BRAND = { palette: Object.keys(PALETTE), gradient: GRADIENT, gradientText: GRADIENT_TEXT, wash: WASH };
+// The contrast a reader really gets. The check above works from each element's own background, so it can't see the
+// wash behind the headings (or anything else painted by a layer of its own). This one takes a picture of the whole page
+// with the words made clear, and compares each word's color with every pixel behind it. Text in form fields isn't
+// measured here, because a field has its own solid background, which the check above reads.
+// Runs in the page: marks what has to change for the picture, and says where the words are and what they need.
+function wordsForPicture(gradientText) {
+  const name = (e) => e.tagName.toLowerCase() + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).join(".") : "");
+  const style = document.createElement("style");
+  style.id = "l17-picture";
+  style.textContent = `*, *::before, *::after, *::marker, *::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }
+    [data-l17~="flow"] { position: relative !important; inset: auto !important; transform: none !important; }`; // bars and toasts that float over other text go back to their place in the page
+  const found = [];
+  for (const e of document.body.querySelectorAll("*")) {
+    const cs = getComputedStyle(e), mark = [];
+    const words = (cs.backgroundClip === "text" || cs.webkitBackgroundClip === "text") && cs.color === "rgba(0, 0, 0, 0)";
+    if (words) { mark.push("words"); e.style.setProperty("background-image", "none", "important"); }
+    if (["fixed", "sticky"].includes(cs.position)) mark.push("flow");
+    if (mark.length) e.setAttribute("data-l17", mark.join(" "));
+    if (e.closest("script, style, select, textarea, next-route-announcer, .ct-skip") || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent.trim()) found.push({ e, n, colors: words ? gradientText : [cs.color], need: words && parseFloat(cs.fontSize) >= 24 ? 3 : 4.5, words });
+  }
+  document.head.append(style);
+  const spots = [];
+  for (const { e, n, ...rest } of found) {
+    const r = document.createRange(); r.selectNodeContents(n);
+    for (const q of r.getClientRects()) {
+      let [x0, y0, x1, y1] = [q.left, q.top, q.right, q.bottom];
+      for (let x = e; x && x !== document.body; x = x.parentElement) { // leave out what a scrolling table or a hidden label cuts off
+        const cs = getComputedStyle(x), b = x.getBoundingClientRect();
+        if (cs.overflowX !== "visible") { x0 = Math.max(x0, b.left + x.clientLeft); x1 = Math.min(x1, b.left + x.clientLeft + x.clientWidth); }
+        if (cs.overflowY !== "visible") { y0 = Math.max(y0, b.top + x.clientTop); y1 = Math.min(y1, b.top + x.clientTop + x.clientHeight); }
+      }
+      [x0, y0, x1, y1] = [Math.ceil(x0 + scrollX), Math.ceil(y0 + scrollY), Math.floor(x1 + scrollX), Math.floor(y1 + scrollY)];
+      if (x1 - x0 > 1 && y1 - y0 > 1) spots.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, name: name(e), ...rest });
+    }
+  }
+  const main = document.querySelector("main").getBoundingClientRect();
+  return { spots, edge: [1, Math.ceil(main.top + scrollY) + 1], height: document.documentElement.scrollHeight };
+}
+function wordsBack() {
+  document.getElementById("l17-picture")?.remove();
+  for (const e of document.querySelectorAll("[data-l17]")) { if (e.matches('[data-l17~="words"]')) e.style.removeProperty("background-image"); e.removeAttribute("data-l17"); }
+}
+// Runs in the idle page, which decodes the picture.
+async function measurePicture({ png, spots, edge, height, bg }) {
+  const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase();
+  const rgb = (c) => (c[0] === "#" ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c.match(/[\d.]+/g).slice(0, 3).map(Number));
+  const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const img = new Image(); img.src = "data:image/png;base64," + png; await img.decode();
+  const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+  const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const low = []; let measured = 0;
+  for (const s of spots) {
+    const w = Math.min(s.w, img.width - s.x), h = Math.min(s.h, img.height - s.y);
+    if (s.x < 0 || s.y < 0 || w < 1 || h < 1) continue; // off the page
+    measured++;
+    const px = new Set(new Uint32Array(g.getImageData(s.x, s.y, w, h).data.buffer));
+    let worst = { k: Infinity };
+    for (const v of px) {
+      const under = [v & 255, (v >> 8) & 255, (v >> 16) & 255], b = lum(under);
+      for (const c of s.colors) { const a = lum(rgb(c)), k = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); if (k < worst.k) worst = { k, on: hex(under), text: hex(rgb(c)) }; }
+    }
+    if (worst.k < s.need) low.push({ ...worst, name: s.name, need: s.need, words: s.words });
+  }
+  const corner = hex([...g.getImageData(...edge, 1, 1).data].slice(0, 3));
+  return { low, measured, tinted: corner !== bg, corner, whole: Math.abs(img.height - height) <= 1 };
+}
+async function realContrast(p) {
+  try {
+    const at = await p.evaluate(wordsForPicture, GRADIENT_TEXT);
+    const png = (await p.screenshot({ fullPage: true, scale: "css" })).toString("base64");
+    return await keepAlive.evaluate(measurePicture, { ...at, png, bg: "#F4F6FA" });
+  } finally { await p.evaluate(wordsBack); }
+}
+// Slips put into a page on purpose, to show that the checks above still catch them.
+const SLIPS = [
+  ["a wash that's too strong", "body::after { background: linear-gradient(rgba(0,180,166,.6), rgba(0,180,166,.6)) !important; }", /^text of .* under 4\.5:1/],
+  ["accent words in plain teal", ".ct-accent { background-image: linear-gradient(90deg, #00b4a6, #2563eb, #5b4bdb, #7c3aed) !important; }", /not the text gradient/],
+  ["accent words on a darker patch", "main h1 { background: rgba(0,180,166,.4) !important; }", /^gradient words of .* under 3:1/],
+  ["accent words outside an h1", ".ct-lead { background: var(--ct-gradient-text); background-clip: text !important; color: transparent !important; }", /aren't in an h1/],
+  ["the brand gradient behind text", ".ct-lead { background: var(--ct-gradient); }", /not as a thin bar/],
+  ["no wash", "body::after { display: none !important; }", /no wash/],
+];
 await loop("L17", "Brand", async (L) => {
   const { m, add } = collector();
-  let labels = 0, screens = 0;
+  let labels = 0, screens = 0, accents = 0;
+  const low = new Map(); // the weakest contrast seen for each kind of text, with its screens
+  const picture = async (p, place, say) => {
+    const r = await realContrast(p);
+    if (!r.whole || !r.measured) say("the picture of the page missed its text or its end");
+    if (!r.tinted) say(`no wash at the top of the page (${r.corner})`);
+    for (const x of r.low) {
+      const key = `${x.words ? "gradient words" : "text"} of ${x.name}, as painted, is under ${x.need}:1`;
+      if (!low.has(key)) low.set(key, { k: Infinity, places: new Set() });
+      const o = low.get(key); o.places.add(place);
+      if (x.k < o.k) Object.assign(o, x);
+    }
+  };
   const icons = new Set();
   for (const vp of [NURSE_VP, REC_VP]) {
     const look = async (p, label) => {
       const place = `${label} at ${vp.width} px`;
-      const r = await p.evaluate(inspectBrand, { palette: Object.keys(PALETTE), desktop: vp.width >= 1024 });
+      const r = await p.evaluate(inspectBrand, { ...BRAND, desktop: vp.width >= 1024 });
       for (const x of r.out) add(x, place);
+      await picture(p, place, (x) => add(x, place));
+      accents += await p.locator("main h1 .ct-accent").count();
       // the stylesheet link, which Next turns into data-href plus inline styles when the build machine is online
       if (!/fonts\.googleapis\.com\/css2\?family=Geist:[^"]*family=Geist\+Mono:/.test(r.fonts)) add("the page doesn't ask for Geist and Geist Mono", place);
       if (r.icon) icons.add(r.icon); else add("no browser tab icon", place);
@@ -1275,7 +1409,21 @@ await loop("L17", "Brand", async (L) => {
     }
   }
   for (const i of icons) { const r = await fetch(i); L.check(r.status === 200, "browser tab icon loads", `HTTP ${r.status} for ${i}`); }
-  L.check(labels > 0 && screens >= 220, "looked at labels and every screen", `${labels} labels on ${screens} screens`); // guards against a silent no-op
+  L.check(labels > 0 && accents > 0 && screens >= 220, "looked at labels, accent words and every screen", `${labels} labels and ${accents} accents on ${screens} screens`); // guards against a silent no-op
+  for (const [key, o] of low) for (const place of o.places) add(`${key}: ${o.k.toFixed(2)}:1 at worst (${o.text} on ${o.on})`, place);
+  // and against a check that no longer sees anything
+  const q = await L.page(NURSE_VP);
+  await q.goto(L.N.url("/nurse")); await ready(q);
+  for (const [what, css, caught] of SLIPS) {
+    low.clear();
+    const said = [];
+    const tag = await q.addStyleTag({ content: css });
+    said.push(...(await q.evaluate(inspectBrand, { ...BRAND, desktop: false })).out);
+    await picture(q, "", (x) => said.push(x));
+    said.push(...low.keys());
+    await tag.evaluate((e) => e.remove());
+    L.check(said.some((x) => caught.test(x)), `the checks catch ${what}`, short(said.join("; ")) || "nothing");
+  }
   reportOnce(L, m);
 });
 
