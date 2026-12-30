@@ -28,7 +28,7 @@ export default function Talk({ onDone, onTap }: { onDone: (answers: Record<strin
   const [error, setError] = useState("");
   const rec = useRef<Recognition | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
+  const byVoice = useRef(false); // once they've answered out loud, the next question is asked out loud too
   const q = TALK_QUESTIONS[i];
   const text = answers[q.id] ?? "";
 
@@ -77,8 +77,8 @@ export default function Talk({ onDone, onTap }: { onDone: (answers: Record<strin
   }
   function answer(n = i) {
     const x = TALK_QUESTIONS[n];
-    setError(""); setListening(true);
-    const mine = {} as Recognition; rec.current = mine as Recognition; // marks this turn, so Stop during the question cancels it
+    setError(""); setListening(true); byVoice.current = true;
+    const mine = {} as Recognition; rec.current = mine; // marks this turn, so Stop during the question cancels it
     mine.abort = () => {};
     say(x.ask, () => { if (rec.current === mine) listen(x.id, answers[x.id] ?? ""); });
   }
@@ -103,12 +103,12 @@ export default function Talk({ onDone, onTap }: { onDone: (answers: Record<strin
         </div>
       )}
       <label className="ct-field">{can === "no" ? "Type your answer" : "What we heard. Fix anything, or type instead."}
-        <textarea ref={box} rows={3} value={text} readOnly={listening} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} />
+        <textarea rows={3} value={text} readOnly={listening} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} />
       </label>
       {error && <p className="ct-small ct-errtext" role="alert">{error}</p>}
       {can === "no" && <p className="ct-small ct-muted">This browser can&apos;t turn speech into words. Typing works the same way.</p>}
       <div className="ct-row">
-        <button type="button" className={`ct-btn ${text ? "" : "ct-ghost"}`} onClick={() => move(i + 1, listening)}>{!text ? "Skip" : i + 1 < TALK_QUESTIONS.length ? "Next question" : "See what we heard"}</button>
+        <button type="button" className={`ct-btn ${text ? "" : "ct-ghost"}`} onClick={() => move(i + 1, byVoice.current && !error)}>{!text ? "Skip" : i + 1 < TALK_QUESTIONS.length ? "Next question" : "See what we heard"}</button>
         {i > 0 && <button type="button" className="ct-link" onClick={() => move(i - 1, false)}>Back</button>}
         <button type="button" className="ct-link" onClick={() => { quiet(); onTap(); }}>Tap through the questions instead</button>
       </div>

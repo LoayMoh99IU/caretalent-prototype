@@ -5,7 +5,7 @@ import { GUIDES, SENT_PAGES, SKILLS } from "@/lib/nurse";
 export default function Toolkit() {
   return (
     <NurseShell>
-      <div>
+      <div className="ct-headblock">
         <p className="ct-muted"><Link href="/nurse">← Open roles</Link></p>
         <p><span className="ct-chip ct-flag">Idea we&apos;re testing</span></p>
         <h1>Career toolkit</h1>

@@ -401,10 +401,10 @@ export const SENT_PAGES: SentPage[] = [
     ],
   },
   {
-    id: "hospice", title: "Caring for hospice patients",
-    lead: "Hospice is for people with a terminal illness, usually when a doctor expects six months or less. The goal is comfort and quality of life, not a cure.",
+    id: "end-of-life", title: "Caring for people at the end of life",
+    lead: "Some patients won't get better, in the ICU as well as in hospice. The goal is then comfort and quality of life, not a cure. Hospice is usually for people a doctor expects to live six months or less.",
     parts: [
-      { title: "What the work is like", items: ["You care for the family as well as the patient.", "You work with doctors, social workers, spiritual advisors and volunteers.", "Care can be at home, in a nursing home, in a hospital or in a hospice center.", "Patients you know well will die. Ask how the team looks after each other."] },
+      { title: "What the work is like", items: ["You care for the family as well as the patient.", "You work with doctors, social workers, spiritual advisors and volunteers.", "Hospice care can be at home, in a nursing home, in a hospital or in a hospice center.", "Patients you know well will die. Ask how the team looks after each other."] },
       { title: "Before the interview", items: ["Think of a time you comforted someone when nothing could be fixed.", "Be honest about how you feel about death. They'd rather hear it now.", "Leave out names and details that could identify a patient."] },
       { title: "What to ask", items: ["How many patients would I have, and how often would I see each one?", "Who do I call at night when a family needs help?", "What support is there after a hard week?"] },
     ],
@@ -414,16 +414,16 @@ export type Sendable = { id: string; label: string; href: (slug: string) => stri
 export const SENDABLE: Sendable[] = [
   { id: "role", label: "How we interview for this role", href: (slug) => `/nurse/${slug}/prep`, why: "The steps, practice questions and a checklist." },
   { id: "new-grad", label: "Your first nursing interview", href: () => "/nurse/guides/new-grad", why: "For nurses who are just starting." },
-  { id: "hospice", label: "Caring for hospice patients", href: () => "/nurse/guides/hospice", why: "What the work is like, and what to think about first." },
+  { id: "end-of-life", label: "Caring for people at the end of life", href: () => "/nurse/guides/end-of-life", why: "What the work is like, and what to think about first." },
   { id: "teams", label: "Joining an interview on Teams", href: () => "/nurse/toolkit/teams", why: "How to accept the invite and test your sound." },
 ];
 export const sendable = (id: string) => SENDABLE.find((g) => g.id === id);
-export const SAMPLE_GUIDE: Record<string, string> = { "icu-night-rn": "hospice", "ed-rn": "new-grad", "med-surg-night-rn": "teams" }; // what each new application starts with, marked as a sample
+export const SAMPLE_GUIDE: Record<string, string> = { "icu-night-rn": "end-of-life", "ed-rn": "teams", "med-surg-night-rn": "new-grad" }; // what each new application starts with, marked as a sample
 
 // ---- the commitment form ----------------------------------------------------------
 // Both sides say yes to the basics before the nurse fills anything in. It isn't a contract.
 export const HOSPITAL_PROMISES = [
-  "An answer within 24 hours of your application, and after every step.",
+  "An answer within 24 hours of your application, and within 5 business days of your last interview.",
   "An offer inside the pay range above.",
   "No change to the shift or weekends without asking you first.",
 ];

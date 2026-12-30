@@ -55,7 +55,7 @@ export default function StatusView() {
 // A made-up nurse's application, for looking at this page without applying.
 const SAMPLE: Applicant = { id: "sample", name: "Jamie Rivera", role: "icu-night-rn", source: "Careers site", fit: "passed", flags: [], status: "interview", days: 0 };
 export function SampleStatus() {
-  const [guide, setGuide] = useState<SentGuide>({ guide: "hospice", read: false, sample: true });
+  const [guide, setGuide] = useState<SentGuide>({ guide: "end-of-life", read: false, sample: true });
   return <Application mine={SAMPLE} sample guide={guide} onRead={(read) => setGuide({ ...guide, read })} />;
 }
 

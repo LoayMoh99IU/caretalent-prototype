@@ -13,7 +13,7 @@ export default function SentGuidePage({ params }: { params: { id: string } }) {
   return (
     <NurseShell>
       <article className="ct-role">
-        <div>
+        <div className="ct-headblock">
           <p className="ct-muted"><Link href="/nurse/status">← Your application</Link></p>
           <p><span className="ct-chip ct-flag">Sample guide</span></p>
           <h1>{g.title}</h1>

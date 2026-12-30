@@ -73,7 +73,7 @@ export default function SkillMatch({ talk = false }: { talk?: boolean }) {
       {step === 0 && (
         <>
           <p className="ct-lead">{heard ? "This is what we heard. Fix anything that's off, and fill in what we missed." : "Three quick steps, no account. Your answers stay in this browser, and the hospital doesn't see them."}</p>
-          {!heard && <p><button type="button" className="ct-link ct-flush" onClick={() => { moved.current = true; setTalking(true); }}>Rather talk? Answer out loud</button> <button type="button" className="ct-link" onClick={() => { moved.current = true; setSample(true); }}>See a sample result</button></p>}
+          {!heard && <p className="ct-inline"><button type="button" className="ct-link ct-flush" onClick={() => { moved.current = true; setTalking(true); }}>Rather talk? Answer out loud</button><button type="button" className="ct-link ct-flush" onClick={() => { moved.current = true; setSample(true); }}>See a sample result</button></p>}
           <fieldset className="ct-fieldset">
             <legend>Where do you work now?</legend>
             <div className="ct-picks">
@@ -169,7 +169,7 @@ function Results({ profile, sample, heading, onChange, onClear }: { profile: Pro
   );
   return (
     <div className="ct-status">
-      <div>
+      <div className="ct-headblock">
         <p className="ct-muted"><Link href="/nurse">← Open roles</Link></p>
         {sample && <p><span className="ct-chip ct-flag">Sample result</span></p>}
         <h1 ref={heading} tabIndex={-1}>Roles that use your skills</h1>

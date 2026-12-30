@@ -15,7 +15,7 @@ export default function GuidePage({ params }: { params: { skill: string } }) {
   return (
     <NurseShell>
       <article className="ct-role">
-        <div>
+        <div className="ct-headblock">
           <p className="ct-muted"><Link href="/nurse/toolkit">← Career toolkit</Link></p>
           <p><span className="ct-chip ct-flag">Idea we&apos;re testing</span></p>
           <h1>{g.title}</h1>
