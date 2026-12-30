@@ -54,6 +54,7 @@ export default function PrepGuide({ slug }: { slug: string }) {
             <dt>What they&apos;re listening for</dt><dd>{q.listen}</dd>
             <dt>How to build your answer</dt><dd>{q.build}</dd>
           </dl>
+          <details key={i} className="ct-details"><summary>See a sample answer</summary><p>&ldquo;{q.sample}&rdquo;</p><p className="ct-small ct-muted">Made up. Use your own story.</p></details>
         </div>
         <Recorder key={i} kind="voice" max={PRACTICE_SECONDS} take={take} onChange={keep} onBusy={setRecording} noun="practice answer" />
         <p className="ct-small ct-muted">Record yourself and listen back, or just say it out loud. The recording stays in this tab and goes away when you move on. Leave out anything that could identify a patient.</p>

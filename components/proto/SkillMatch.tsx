@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { HOSPITAL, ROLES, pay } from "@/lib/demo";
 import { hear } from "@/lib/hear";
-import { GOALS, GoalId, Profile, SKILLS, SKILL_GROUPS, SkillId, UNITS, UnitId, WANTS, WantId, YEARS, YearsId, guideFor, loadNurse, rankRoles, saveNurse, suggestPaths } from "@/lib/nurse";
+import { GOALS, GoalId, Profile, SKILLS, SAMPLE_PROFILE, SKILL_GROUPS, SkillId, UNITS, UnitId, WANTS, WantId, YEARS, YearsId, guideFor, loadNurse, rankRoles, saveNurse, suggestPaths } from "@/lib/nurse";
 import Talk from "./Talk";
 
 const keys = <T extends string>(o: Record<T, unknown>) => Object.keys(o) as T[];
@@ -22,6 +22,7 @@ export function SkillLinks({ skills }: { skills: SkillId[] }) {
 export default function SkillMatch({ talk = false }: { talk?: boolean }) {
   const [talking, setTalking] = useState(talk);
   const [heard, setHeard] = useState(false);
+  const [sample, setSample] = useState(false);
   const [step, setStep] = useState<0 | 1 | 2 | 3 | null>(null); // 3 = results, null = not read from this browser yet
   const [unit, setUnit] = useState<UnitId | null>(null);
   const [years, setYears] = useState<YearsId | null>(null);
@@ -36,7 +37,7 @@ export default function SkillMatch({ talk = false }: { talk?: boolean }) {
   function fill(p: Profile) { setUnit(p.unit); setYears(p.years); setSkills(p.skills); setGoal(p.goal); setWants(p.wants); setEdited(true); }
   useEffect(() => { const { profile } = loadNurse(); if (profile && !talk) { fill(profile); setStep(3); } else setStep(0); }, [talk]);
   // Moving between steps puts the reader at the new heading.
-  useEffect(() => { if (moved.current) { heading.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); } }, [step, talking]);
+  useEffect(() => { if (moved.current) { heading.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); } }, [step, talking, sample]);
 
   function go(to: 0 | 1 | 2 | 3) { moved.current = true; setError(""); setStep(to); }
   function chooseUnit(u: UnitId) { setUnit(u); if (!edited) setSkills([...UNITS[u].preset]); }
@@ -57,6 +58,7 @@ export default function SkillMatch({ talk = false }: { talk?: boolean }) {
   function clear() { saveNurse({ profile: null }); setUnit(null); setYears(null); setSkills([]); setGoal(null); setWants([]); setEdited(false); setHeard(false); go(0); }
 
   if (step === null) return <><h1>Find roles from your skills</h1><p className="ct-muted">Loading…</p></>;
+  if (sample) return <Results profile={SAMPLE_PROFILE} sample heading={heading} onChange={() => { setSample(false); go(0); }} />;
   if (talking) return <><p className="ct-muted"><Link href="/nurse">← Open roles</Link></p><Talk onDone={fromTalk} onTap={() => { setTalking(false); go(0); }} /></>;
   if (step === 3) return <Results profile={{ unit: unit!, years: years!, skills, goal: goal!, wants }} heading={heading} onChange={() => go(0)} onClear={clear} />;
 
@@ -71,7 +73,7 @@ export default function SkillMatch({ talk = false }: { talk?: boolean }) {
       {step === 0 && (
         <>
           <p className="ct-lead">{heard ? "This is what we heard. Fix anything that's off, and fill in what we missed." : "Three quick steps, no account. Your answers stay in this browser, and the hospital doesn't see them."}</p>
-          {!heard && <p><button type="button" className="ct-link ct-flush" onClick={() => { moved.current = true; setTalking(true); }}>Rather talk? Answer out loud</button></p>}
+          {!heard && <p><button type="button" className="ct-link ct-flush" onClick={() => { moved.current = true; setTalking(true); }}>Rather talk? Answer out loud</button> <button type="button" className="ct-link" onClick={() => { moved.current = true; setSample(true); }}>See a sample result</button></p>}
           <fieldset className="ct-fieldset">
             <legend>Where do you work now?</legend>
             <div className="ct-picks">
@@ -123,7 +125,7 @@ export default function SkillMatch({ talk = false }: { talk?: boolean }) {
   );
 }
 
-function Results({ profile, heading, onChange, onClear }: { profile: Profile; heading: React.RefObject<HTMLHeadingElement>; onChange: () => void; onClear: () => void }) {
+function Results({ profile, sample, heading, onChange, onClear }: { profile: Profile; sample?: boolean; heading: React.RefObject<HTMLHeadingElement>; onChange: () => void; onClear?: () => void }) {
   const roles = rankRoles(ROLES, profile);
   const paths = suggestPaths(profile);
   const away = profile.goal === "off"; // then the jobs away from the bedside come first
@@ -169,16 +171,18 @@ function Results({ profile, heading, onChange, onClear }: { profile: Profile; he
     <div className="ct-status">
       <div>
         <p className="ct-muted"><Link href="/nurse">← Open roles</Link></p>
+        {sample && <p><span className="ct-chip ct-flag">Sample result</span></p>}
         <h1 ref={heading} tabIndex={-1}>Roles that use your skills</h1>
+        {sample && <p>For a made-up nurse: med-surg for 3 to 5 years, wants to leave the bedside and work days with fewer weekends.</p>}
         <p className="ct-lead">We count the skills you ticked against what each job uses, and list the closest first. Nobody is scored, and you can apply to any open role.</p>
       </div>
       {away ? <>{others}{open}</> : <>{open}{others}</>}
       <p><Link href="/nurse/toolkit">See every 3-minute guide in the career toolkit</Link></p>
       <div className="ct-row">
-        <button type="button" className="ct-btn ct-ghost" onClick={onChange}>Change my answers</button>
-        <button type="button" className="ct-link" onClick={onClear}>Clear my answers</button>
+        <button type="button" className="ct-btn ct-ghost" onClick={onChange}>{sample ? "Start with my own skills" : "Change my answers"}</button>
+        {onClear && <button type="button" className="ct-link" onClick={onClear}>Clear my answers</button>}
       </div>
-      <p className="ct-small ct-muted">Your answers are kept in this browser only, until you clear them.</p>
+      {!sample && <p className="ct-small ct-muted">Your answers are kept in this browser only, until you clear them.</p>}
     </div>
   );
 }

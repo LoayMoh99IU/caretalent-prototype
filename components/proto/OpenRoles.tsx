@@ -31,6 +31,7 @@ export default function OpenRoles() {
           <span className="ct-role-title">Career toolkit</span>
           <span className="ct-muted">3-minute guides to skills that job postings ask for. An idea we&apos;re testing.</span>
         </Link>
+        <p><Link href="/nurse/sample">See what happens after you apply, with a sample application</Link></p>
       </section>
     </NurseShell>
   );
