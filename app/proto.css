@@ -185,6 +185,10 @@ body:has(.ct-main)::after { content: ""; position: absolute; inset: 0 0 auto; he
 .ct-dl { margin: 0; display: grid; gap: 4px; }
 .ct-dl dt { font-weight: 600; }
 .ct-dl dd { margin: 0 0 8px; }
+.ct-day { margin: 0; display: grid; gap: 16px; }
+.ct-day div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 16px; }
+.ct-day dt { font-weight: 600; }
+.ct-day dd { margin: 0; }
 .ct-recorder { display: grid; gap: 16px; justify-items: start; }
 .ct-recorder .ct-prompt { width: 100%; }
 .ct-rec { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }

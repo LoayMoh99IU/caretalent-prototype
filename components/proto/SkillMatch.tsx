@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { HOSPITAL, ROLES, pay } from "@/lib/demo";
 import { hear } from "@/lib/hear";
-import { GOALS, GoalId, Profile, SKILLS, SAMPLE_PROFILE, SKILL_GROUPS, SkillId, UNITS, UnitId, WANTS, WantId, YEARS, YearsId, guideFor, loadNurse, rankRoles, saveNurse, suggestPaths } from "@/lib/nurse";
+import { GOALS, GoalId, PATHS, Profile, SKILLS, SAMPLE_PROFILE, SKILL_GROUPS, SkillId, UNITS, UnitId, WANTS, WantId, YEARS, YearsId, guideFor, loadNurse, rankRoles, saveNurse, suggestPaths } from "@/lib/nurse";
 import Talk from "./Talk";
 import { showAlert } from "./showAlert";
 
@@ -162,17 +162,21 @@ function Results({ profile, sample, heading, onChange, onClear }: { profile: Pro
   const others = (
       <section className="ct-section">
         <h2>Other jobs at {HOSPITAL.name}</h2>
-        <p className="ct-muted">Jobs in the same hospital that nurses often don&apos;t hear about. They&apos;re examples in this prototype, so you can&apos;t apply to them yet. Employers differ on degrees and certificates.</p>
+        <p className="ct-muted">Jobs in the same hospital that nurses often don&apos;t hear about. Open one to see a typical day and how it feels next to bedside. They&apos;re examples in this prototype, so you can&apos;t apply to them yet. Employers differ on degrees and certificates.</p>
         <ul className="ct-list ct-gap">
           {paths.map(({ path, have, build }) => (
             <li key={path.id} className="ct-card ct-stack">
-              <div><h3 className="ct-first ct-strong">{path.title}</h3><p className="ct-muted">{path.what} {path.schedule}</p></div>
+              <div><h3 className="ct-first ct-strong"><Link href={`/nurse/jobs/${path.id}`}>{path.title}</Link></h3><p className="ct-muted">{path.what} {path.schedule}</p></div>
               <p><b>You have {have.length} of the {path.skills.length} skills it uses.</b></p>
               {have.length > 0 && <div><h3>You bring</h3><SkillLinksPlain skills={have} /></div>}
               {build.length > 0 && <div><h3>What to work on</h3><SkillLinks skills={build} /></div>}
+              <div className="ct-row">
+                <Link className="ct-btn ct-ghost" href={`/nurse/jobs/${path.id}`}>See a typical day<span className="ct-sr">: {path.title}</span></Link>
+              </div>
             </li>
           ))}
         </ul>
+        <p><Link href="/nurse/jobs">See all {PATHS.length} jobs</Link></p>
       </section>
   );
   return (

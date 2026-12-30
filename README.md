@@ -9,7 +9,7 @@ It's published as two sites from one codebase:
 
 What's in them:
 
-- **Nurse view** (`/nurse`): a mobile role page that shows the real job (pay, shift, ratio, team, a shift on the unit, the interview steps), fit questions where only the license blocks, a 3-minute apply with no account, and a private status page with interview prep. Since Dec 30 also: roles from your skills, a career toolkit, voice or video resume, a commitment form, a sample day-in-the-life video and guides a recruiter can send (`docs/nurse-features.md`).
+- **Nurse view** (`/nurse`): a mobile role page that shows the real job (pay, shift, ratio, team, a shift on the unit, the interview steps), fit questions where only the license blocks, a 3-minute apply with no account, and a private status page with interview prep. Since Dec 30 also: roles from your skills, a career toolkit, voice or video resume, a commitment form, a sample day-in-the-life video, guides a recruiter can send, a typical day in the hospital's other jobs, what a role asks of your time and who you'd report to (`docs/nurse-features.md`).
 - **Recruiter view** (`/team/recruiter`): qualified applicants per role by job board against the hospital's usual monthly count, an AI-drafted role page that can't be approved while any "To confirm" item remains, an applicant list with status changes (emails are simulated, with a 10-second undo for rejections), and a tracked link per job board.
 
 The hospital, roles, pay and monthly numbers are invented sample data in `lib/demo.ts`. Applications, status changes and page approvals are saved in the Supabase demo project (`supabase/migrations/0006_role_pages_prototype.sql`, called from `lib/protoDb.ts`), so you can apply as a nurse on your phone and find yourself in the recruiter's list on a laptop. The browser only remembers which application is yours and whether you approved the ICU draft.
@@ -26,7 +26,7 @@ The earlier prototype (programmatic ads, A/B tests, ad-spend ROI, backed by the 
 
 ## Feature-loop tests
 
-`docs/feature-loops.md` lists the 25 loops: what a person can go through (apply, status round trip, review and approve, tracked links, reset, roles from your skills, voice and video resumes, interview prep, errors and more), plus checks that the nurse site holds nothing of the recruiter view, that "Skip to content" works and stays hidden until it's needed, and that every screen follows the brand. `npm run test:loops` builds both sites as they're published, twice (with a stand-in database, `NEXT_PUBLIC_PROTO_DB=local`, and `offline` for the error loop), serves them and runs every loop in a headless browser. The first run on a laptop needs Playwright and its Chromium, installed outside the project's dependencies:
+`docs/feature-loops.md` lists the 27 loops: what a person can go through (apply, status round trip, review and approve, tracked links, reset, roles from your skills, voice and video resumes, interview prep, errors and more), plus checks that the nurse site holds nothing of the recruiter view, that "Skip to content" works and stays hidden until it's needed, and that every screen follows the brand. `npm run test:loops` builds both sites as they're published, twice (with a stand-in database, `NEXT_PUBLIC_PROTO_DB=local`, and `offline` for the error loop), serves them and runs every loop in a headless browser. The first run on a laptop needs Playwright and its Chromium, installed outside the project's dependencies:
 
 ```
 npm i --no-save playwright && npx playwright install chromium

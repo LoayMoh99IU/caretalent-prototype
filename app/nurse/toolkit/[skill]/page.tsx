@@ -39,7 +39,7 @@ export default function GuidePage({ params }: { params: { skill: string } }) {
           <h2>Where it helps</h2>
           <ul className="ct-bullets">
             {roles.map((r) => <li key={r.slug}><Link href={`/nurse/${r.slug}`}>{r.title}</Link>, open now</li>)}
-            {paths.length > 0 && <li>Later on: {paths.map((p) => p.title.toLowerCase()).join(", ")}</li>}
+            {paths.map((p) => <li key={p.id}><Link href={`/nurse/jobs/${p.id}`}>{p.title}</Link>, later on</li>)}
           </ul>
           <p><Link href="/nurse/match">See how your skills match the open roles</Link></p>
         </section>
