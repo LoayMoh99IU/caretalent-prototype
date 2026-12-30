@@ -24,7 +24,7 @@ export default function RoleVideos() {
     <section className="ct-card ct-section" aria-labelledby="videos">
       <h2 id="videos">Day-in-the-life videos</h2>
       <p className="ct-muted">Three minutes on what a shift is really like, so nobody is surprised in the interview. The scenes are also your list of what to film.</p>
-      <p><span className="ct-chip ct-flag">Samples, no real footage yet</span></p>
+      <p><span className="ct-chip ct-tag">Samples, no real footage yet</span></p>
       <ul className="ct-list">
         {ROLES.map((r) => {
           const on = videos?.includes(r.slug);

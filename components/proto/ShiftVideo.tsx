@@ -53,7 +53,7 @@ export default function ShiftVideo({ slug, title }: { slug: string; title: strin
   if (!on) return null;
   return (
     <section className="ct-section">
-      <p><span className="ct-chip ct-flag">Sample, no real footage yet</span></p>
+      <p><span className="ct-chip ct-tag">Sample, no real footage yet</span></p>
       <h2>Watch a shift in 3 minutes</h2>
       <p className="ct-muted">The real video would be filmed on this unit. Until then, these are the scenes it would show.</p>
       <Storyboard slug={slug} title={title} />

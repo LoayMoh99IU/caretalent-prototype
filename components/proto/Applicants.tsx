@@ -97,7 +97,7 @@ export default function Applicants() {
   return (
     <>
       <div className="ct-head">
-        <h1>Applicants</h1>
+        <h1 className="ct-rule">Applicants</h1>
         <p className="ct-lead">Every status change emails the applicant, so nobody is left wondering. Fit flags are only prompts for your team; nothing is scored by AI.</p>
       </div>
       {error && <p className="ct-small ct-muted" role="alert">{error}</p>}

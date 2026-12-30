@@ -179,8 +179,8 @@ function Results({ profile, sample, heading, onChange, onClear }: { profile: Pro
     <div className="ct-status">
       <div className="ct-headblock">
         <p className="ct-muted"><Link href="/nurse">← Open roles</Link></p>
-        {sample && <p><span className="ct-chip ct-flag">Sample result</span></p>}
-        <h1 ref={heading} tabIndex={-1}>Roles that use your skills</h1>
+        {sample && <p><span className="ct-chip ct-tag">Sample result</span></p>}
+        <h1 ref={heading} tabIndex={-1}>Roles that use <span className="ct-accent">your skills</span></h1>
         {sample && <p>For a made-up nurse: med-surg for 3 to 5 years, wants to leave the bedside and work days with fewer weekends.</p>}
         <p className="ct-lead">We count the skills you ticked against what each job uses, and list the closest first. Nobody is scored, and you can apply to any open role.</p>
       </div>

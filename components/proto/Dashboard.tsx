@@ -19,7 +19,7 @@ export default function Dashboard() {
   return (
     <>
       <div className="ct-head">
-        <h1>Qualified applicants per role, this month</h1>
+        <h1><span className="ct-accent">Qualified applicants</span> per role, this month</h1>
         <p className="ct-lead">Each row is one job board. &ldquo;Qualified&rdquo; means your team marked the applicant qualified, interviewed or hired them. Applicants we can&apos;t trace stay under Unknown source; we never guess.</p>
       </div>
       <div className="ct-stack">

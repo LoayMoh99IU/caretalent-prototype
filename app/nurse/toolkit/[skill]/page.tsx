@@ -18,7 +18,7 @@ export default function GuidePage({ params }: { params: { skill: string } }) {
       <article className="ct-role">
         <div className="ct-headblock">
           <p className="ct-muted"><Link href="/nurse/toolkit">← Career toolkit</Link></p>
-          <p><span className="ct-chip ct-flag">Idea we&apos;re testing</span></p>
+          <p><span className="ct-chip ct-tag">Idea we&apos;re testing</span></p>
           <h1>{g.title}</h1>
           <p className="ct-lead">{g.why}</p>
         </div>
