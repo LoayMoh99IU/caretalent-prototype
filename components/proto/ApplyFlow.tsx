@@ -2,11 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { BOARDS, Board, load, roleBySlug, save } from "@/lib/demo";
+import { RESUME_PROMPTS, RESUME_SECONDS, clock } from "@/lib/nurse";
 import { apply } from "@/lib/protoDb";
+import Recorder, { Take } from "./Recorder";
 
 type Answers = Record<string, "yes" | "no" | undefined>;
+type ResumeKind = "file" | "voice" | "video";
+const RESUME_KINDS: { id: ResumeKind; label: string; hint: string }[] = [
+  { id: "file", label: "Upload a resume", hint: "PDF or Word, up to 5 MB." },
+  { id: "voice", label: "Record your voice", hint: "No resume needed. Four short questions, up to 3 minutes." },
+  { id: "video", label: "Record a video", hint: "The same questions, on camera. Only if you'd like to." },
+];
 
 export default function ApplyFlow({ slug }: { slug: string }) {
   const r = roleBySlug(slug);
@@ -18,6 +26,13 @@ export default function ApplyFlow({ slug }: { slug: string }) {
   const [phone, setPhone] = useState("");
   const [license, setLicense] = useState("");
   const [file, setFile] = useState("");
+  const [resume, setResume] = useState<ResumeKind>("file");
+  const [takes, setTakes] = useState<{ voice: Take | null; video: Take | null }>({ voice: null, video: null });
+  const [recording, setRecording] = useState(false);
+  const held = useRef(takes);
+  held.current = takes;
+  // Recordings live in this tab only; leaving the page (or sending) lets them go.
+  useEffect(() => () => { for (const t of Object.values(held.current)) if (t) URL.revokeObjectURL(t.url); }, []);
   const [terms, setTerms] = useState(false);
   const [source, setSource] = useState<Board>("Unknown source");
   const [tracked, setTracked] = useState<Board | null>(null);
@@ -42,14 +57,19 @@ export default function ApplyFlow({ slug }: { slug: string }) {
     if (!name.trim()) errs.push("Enter your full name.");
     if (!/^\S+@\S+\.\S+$/.test(email)) errs.push("Enter an email address like name@example.com.");
     if (!license.trim()) errs.push("Enter your RN license number.");
-    if (!file) errs.push("Add your resume as a PDF or Word file.");
+    if (recording) errs.push("Stop your recording first.");
+    else if (resume === "file" && !file) errs.push("Add your resume as a PDF or Word file, or record one instead.");
+    else if (resume !== "file" && !takes[resume]) errs.push(`Record your ${resume} resume, or pick another way to share it.`);
     if (!terms) errs.push("Agree to the terms to send your application.");
     setErrors(errs);
     if (errs.length) return;
     setSending(true);
     const flags = r.fit.filter((f) => f.kind === "soft" && answers[f.id] === "no").map((f) => "No to: " + f.text.replace(/^Do you have |^Can you /, "").replace(/\?$/, ""));
+    const take = resume === "file" ? null : takes[resume];
+    // Only this description is saved. The recording itself is never sent anywhere.
+    const resumeName = take ? `${take.video ? "Video" : "Voice"} resume, ${clock(take.seconds)} (not uploaded in this prototype)` : file;
     try {
-      const id = await apply({ name: name.trim(), email: email.trim(), phone, license, resumeName: file, role: r.slug, source, flags });
+      const id = await apply({ name: name.trim(), email: email.trim(), phone, license, resumeName, role: r.slug, source, flags });
       save({ mineId: id, mineSource: source, arrivedFrom: null });
       router.push("/nurse/status");
     } catch {
@@ -100,9 +120,34 @@ export default function ApplyFlow({ slug }: { slug: string }) {
             <label className="ct-field">Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
             <label className="ct-field">Phone (optional)<input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" /></label>
             <label className="ct-field">RN license number<input value={license} onChange={(e) => setLicense(e.target.value)} /></label>
-            <label className="ct-field">Resume (PDF or Word, up to 5 MB)
-              <input type="file" accept=".pdf,.doc,.docx" onChange={(e) => setFile(e.target.files?.[0]?.name ?? "")} />
-            </label>
+            <fieldset className="ct-fieldset" disabled={recording}>
+              <legend>Your resume</legend>
+              <div className="ct-picks ct-picks-1">
+                {RESUME_KINDS.map((k) => (
+                  <label key={k.id} className="ct-pick">
+                    <input type="radio" name="resume" checked={resume === k.id} onChange={() => setResume(k.id)} />
+                    <span>{k.label}<span className="ct-small ct-muted ct-block">{k.hint}</span></span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {resume === "file" ? (
+              <label className="ct-field">Resume file
+                <input type="file" accept=".pdf,.doc,.docx" onChange={(e) => setFile(e.target.files?.[0]?.name ?? "")} />
+                {file && <span className="ct-small ct-muted">{file} is added.</span>}
+              </label>
+            ) : (
+              <div className="ct-card ct-stack">
+                <div>
+                  <h2>Your {resume} resume</h2>
+                  <p className="ct-muted ct-small">We&apos;ll show these one at a time while you record. Skip any you like.</p>
+                </div>
+                {!recording && <ol className="ct-steps">{RESUME_PROMPTS.map((p) => <li key={p}>{p}</li>)}</ol>}
+                <Recorder key={resume} kind={resume} max={RESUME_SECONDS} prompts={RESUME_PROMPTS} noun={`${resume} resume`} take={takes[resume]} onBusy={setRecording}
+                  onChange={(t) => { const old = takes[resume]; if (old) URL.revokeObjectURL(old.url); setTakes({ ...takes, [resume]: t }); }} />
+                <p className="ct-small ct-muted">In this prototype your recording stays in this browser tab. It isn&apos;t uploaded, the hospital can&apos;t play it, and it&apos;s gone once you send or close the page.</p>
+              </div>
+            )}
             <label className="ct-field">For this demo: where did you find this job?
               <select value={source} onChange={(e) => setSource(e.target.value as Board)}>
                 {BOARDS.map((b) => <option key={b} value={b}>{b}</option>)}
@@ -114,9 +159,9 @@ export default function ApplyFlow({ slug }: { slug: string }) {
           </div>
           <div className="ct-row">
             <button type="submit" className="ct-btn" disabled={sending}>{sending ? "Sending…" : "Send application"}</button>
-            <button type="button" className="ct-link" onClick={() => setStep(step - 1)}>Back</button>
+            <button type="button" className="ct-link" disabled={recording} onClick={() => setStep(step - 1)}>Back</button>
           </div>
-          <p className="ct-small ct-muted">Your resume file isn&apos;t uploaded in this prototype; only its name is saved.</p>
+          <p className="ct-small ct-muted">{resume === "file" ? "Your resume file isn't uploaded in this prototype; only its name is saved." : "Only a note that you recorded a resume, and how long it is, gets saved."}</p>
         </form>
       )}
     </div>
