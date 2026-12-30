@@ -101,6 +101,16 @@ It connects to the demo Supabase project by default. To use your own, copy `.env
 
 Pushing to `main` builds both sites (`npm run build:site`) and publishes them to GitHub Pages (`.github/workflows/deploy.yml`). In the repo's **Settings → Pages**, set **Source** to **GitHub Actions** once.
 
+### Going live
+
+`main` here is the staging copy. The live site, `prototype.caretalentai.com`, is served by [caretalent-mvp](https://github.com/LoayMoh99IU/caretalent-mvp):
+
+1. A push to `main` here opens a pull request in `caretalent-mvp`, or updates the open one (`.github/workflows/release-pr.yml`, `scripts/release-pr.sh`).
+2. That pull request checks that the site builds.
+3. Merging it publishes the live site (`.github/mvp/deploy.yml`, copied into `caretalent-mvp`).
+
+Change code here, never in `caretalent-mvp`: each release replaces everything in it. Both sites use the same Supabase demo project unless one is pointed elsewhere.
+
 `public/standalone.html` is the earlier single-file version that saves to the browser instead of a database.
 
 ---
