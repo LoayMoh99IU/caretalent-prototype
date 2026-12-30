@@ -154,6 +154,8 @@
 .ct-rec { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .ct-recdot { width: 12px; height: 12px; border-radius: 50%; background: var(--ct-danger); }
 @media (prefers-reduced-motion: no-preference) { .ct-recdot { animation: ct-pulse 1.5s ease-in-out infinite; } @keyframes ct-pulse { 50% { opacity: .3; } } }
+.ct-onblue { background: #fff; }
+.ct-flush { padding: 0; }
 .ct-video { width: 100%; max-width: 480px; aspect-ratio: 4 / 3; object-fit: cover; background: var(--ct-ink); border-radius: var(--ct-r); }
 .ct-audio { width: 100%; max-width: 480px; }
 .ct-errtext { color: var(--ct-danger); }

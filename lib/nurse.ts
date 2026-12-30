@@ -57,12 +57,19 @@ export const WANTS = {
   days: "Days, not nights",
   nights: "Nights",
   weekends: "Fewer weekends",
-  offBedside: "Work away from the bedside",
-  lead: "A step up",
 } as const;
 export type WantId = keyof typeof WANTS;
 
-export type Profile = { unit: UnitId; years: YearsId; skills: SkillId[]; wants: WantId[] };
+export const GOALS = {
+  bedside: "Stay at the bedside",
+  specialty: "Try a new unit",
+  lead: "Lead a team",
+  off: "Leave the bedside",
+  unsure: "I'm not sure yet",
+} as const;
+export type GoalId = keyof typeof GOALS;
+
+export type Profile = { unit: UnitId; years: YearsId; skills: SkillId[]; goal: GoalId; wants: WantId[] };
 
 // ---- open roles ------------------------------------------------------------
 type RoleMatch = {
@@ -97,6 +104,7 @@ export type Match = { have: SkillId[]; build: SkillId[]; checks: string[] };
 export function matchRole(slug: string, p: Profile): Match {
   const m = ROLE_MATCH[slug];
   const checks: string[] = [];
+  if (p.goal === "off") checks.push("This is a bedside role, and you'd like to leave the bedside.");
   if (p.wants.includes("days") && !p.wants.includes("nights")) {
     if (m.shift === "nights") checks.push("This is a night role, and you'd like days.");
     if (m.shift === "rotating") checks.push("Shifts rotate between days and evenings.");
@@ -114,23 +122,22 @@ export function rankRoles(roles: Role[], p: Profile) {
   return roles.map((r) => ({ role: r, match: matchRole(r.slug, p) })).sort((a, b) => b.match.have.length - a.match.have.length);
 }
 
-// ---- where a nurse could go next ---------------------------------------------
-// Kinds of job, not openings: nobody can apply to these here.
-export type Path = { id: string; title: string; what: string; skills: SkillId[]; bedside: boolean; stepUp: boolean };
+// ---- other jobs in the same hospital -------------------------------------------
+// Jobs away from the open roles list, in the same made-up hospital, that a nurse may not know about.
+// The database takes applications for the three open roles only, so nobody can apply to these here.
+export type Path = { id: string; title: string; what: string; schedule: string; skills: SkillId[]; bedside: boolean; stepUp: boolean };
 export const PATHS: Path[] = [
-  { id: "charge", title: "Charge nurse", what: "Runs the shift: assignments, admissions and backup for the team.", skills: ["prioritize", "handoff", "rapid", "precept", "charge"], bedside: true, stepUp: true },
-  { id: "manager", title: "Nurse manager", what: "Leads a unit: hiring, schedules, budget and quality.", skills: ["charge", "precept", "family", "sheets", "teams", "ai"], bedside: false, stepUp: true },
-  { id: "case", title: "Case manager", what: "Plans safe discharges and lines up the care that comes after.", skills: ["discharge", "family", "older", "ehr", "teams"], bedside: false, stepUp: false },
-  { id: "educator", title: "Nurse educator", what: "Trains new nurses and keeps the team's skills current.", skills: ["precept", "handoff", "rapid", "teams", "ehr"], bedside: false, stepUp: true },
-  { id: "informatics", title: "Informatics nurse", what: "Makes charting and other systems work for the people who use them.", skills: ["ehr", "precept", "sheets", "teams", "ai"], bedside: false, stepUp: false },
+  { id: "charge", title: "Charge nurse", what: "Runs the shift: assignments, admissions and backup for the team.", schedule: "Same shifts as the unit, every third weekend.", skills: ["prioritize", "handoff", "rapid", "precept", "charge"], bedside: true, stepUp: true },
+  { id: "manager", title: "Nurse manager", what: "Leads a unit: hiring, schedules, budget and quality.", schedule: "Weekdays, and on call by phone one week in four.", skills: ["charge", "precept", "family", "sheets", "teams", "ai"], bedside: false, stepUp: true },
+  { id: "case", title: "Case manager", what: "Plans safe discharges and lines up the care that comes after.", schedule: "Weekdays, and one weekend in eight.", skills: ["discharge", "family", "older", "ehr", "teams"], bedside: false, stepUp: false },
+  { id: "educator", title: "Nurse educator", what: "Trains new nurses and keeps the team's skills current.", schedule: "Weekdays, with some evenings for night staff.", skills: ["precept", "handoff", "rapid", "teams", "ehr"], bedside: false, stepUp: true },
+  { id: "informatics", title: "Informatics nurse", what: "Makes charting and other systems work for the people who use them.", schedule: "Weekdays.", skills: ["ehr", "precept", "sheets", "teams", "ai"], bedside: false, stepUp: false },
 ];
 export function suggestPaths(p: Profile) {
-  const off = p.wants.includes("offBedside"), up = p.wants.includes("lead");
-  const wanted = (x: Path) => (off && !x.bedside ? 1 : 0) + (up && x.stepUp ? 1 : 0);
-  const have = (x: Path) => x.skills.filter((s) => p.skills.includes(s));
-  return PATHS.filter((x) => !off || !x.bedside)
-    .map((path) => ({ path, have: have(path), build: path.skills.filter((s) => !p.skills.includes(s)) }))
-    .sort((a, b) => wanted(b.path) - wanted(a.path) || b.have.length - a.have.length)
+  const fits = (x: Path) => (p.goal === "off" && !x.bedside) || (p.goal === "lead" && x.stepUp);
+  return PATHS.filter((x) => p.goal !== "off" || !x.bedside)
+    .map((path) => ({ path, have: path.skills.filter((s) => p.skills.includes(s)), build: path.skills.filter((s) => !p.skills.includes(s)) }))
+    .sort((a, b) => Number(fits(b.path)) - Number(fits(a.path)) || b.have.length - a.have.length)
     .slice(0, 3);
 }
 
@@ -390,7 +397,7 @@ const NONE: Saved = { profile: null, ticked: [] };
 
 function isProfile(p: unknown): p is Profile {
   const x = p as Profile | null;
-  return !!x && x.unit in UNITS && x.years in YEARS && Array.isArray(x.skills) && x.skills.every((s) => s in SKILLS) && Array.isArray(x.wants) && x.wants.every((w) => w in WANTS);
+  return !!x && x.unit in UNITS && x.years in YEARS && x.goal in GOALS && Array.isArray(x.skills) && x.skills.every((s) => s in SKILLS) && Array.isArray(x.wants) && x.wants.every((w) => w in WANTS);
 }
 export function loadNurse(): Saved {
   if (typeof window === "undefined") return NONE;

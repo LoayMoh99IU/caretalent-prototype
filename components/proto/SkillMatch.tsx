@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ROLES, pay } from "@/lib/demo";
-import { Profile, SKILLS, SKILL_GROUPS, SkillId, UNITS, UnitId, WANTS, WantId, YEARS, YearsId, guideFor, loadNurse, rankRoles, saveNurse, suggestPaths } from "@/lib/nurse";
+import { HOSPITAL, ROLES, pay } from "@/lib/demo";
+import { hear } from "@/lib/hear";
+import { GOALS, GoalId, Profile, SKILLS, SKILL_GROUPS, SkillId, UNITS, UnitId, WANTS, WantId, YEARS, YearsId, guideFor, loadNurse, rankRoles, saveNurse, suggestPaths } from "@/lib/nurse";
+import Talk from "./Talk";
 
 const keys = <T extends string>(o: Record<T, unknown>) => Object.keys(o) as T[];
 const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
@@ -16,34 +18,47 @@ export function SkillLinks({ skills }: { skills: SkillId[] }) {
   );
 }
 
-export default function SkillMatch() {
+// talk: start with the questions asked out loud (/nurse/talk) instead of the three steps (/nurse/match)
+export default function SkillMatch({ talk = false }: { talk?: boolean }) {
+  const [talking, setTalking] = useState(talk);
+  const [heard, setHeard] = useState(false);
   const [step, setStep] = useState<0 | 1 | 2 | 3 | null>(null); // 3 = results, null = not read from this browser yet
   const [unit, setUnit] = useState<UnitId | null>(null);
   const [years, setYears] = useState<YearsId | null>(null);
   const [skills, setSkills] = useState<SkillId[]>([]);
+  const [goal, setGoal] = useState<GoalId | null>(null);
   const [wants, setWants] = useState<WantId[]>([]);
   const [edited, setEdited] = useState(false); // the nurse changed the ticks, so a new unit doesn't overwrite them
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
-  function fill(p: Profile) { setUnit(p.unit); setYears(p.years); setSkills(p.skills); setWants(p.wants); setEdited(true); }
-  useEffect(() => { const { profile } = loadNurse(); if (profile) { fill(profile); setStep(3); } else setStep(0); }, []);
+  function fill(p: Profile) { setUnit(p.unit); setYears(p.years); setSkills(p.skills); setGoal(p.goal); setWants(p.wants); setEdited(true); }
+  useEffect(() => { const { profile } = loadNurse(); if (profile && !talk) { fill(profile); setStep(3); } else setStep(0); }, [talk]);
   // Moving between steps puts the reader at the new heading.
-  useEffect(() => { if (moved.current) { heading.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); } }, [step]);
+  useEffect(() => { if (moved.current) { heading.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); } }, [step, talking]);
 
   function go(to: 0 | 1 | 2 | 3) { moved.current = true; setError(""); setStep(to); }
   function chooseUnit(u: UnitId) { setUnit(u); if (!edited) setSkills([...UNITS[u].preset]); }
   function next() {
     if (step === 0) return unit && years ? go(1) : setError(unit ? "Pick how long you've been a nurse." : "Pick where you work now.");
     if (step === 1) return skills.length ? go(2) : setError("Tick at least one skill, so we have something to go on.");
-    saveNurse({ profile: { unit: unit!, years: years!, skills, wants } });
+    if (!goal) return setError("Pick what you'd like next. \"I'm not sure yet\" is fine too.");
+    saveNurse({ profile: { unit: unit!, years: years!, skills, goal, wants } });
     go(3);
   }
-  function clear() { saveNurse({ profile: null }); setUnit(null); setYears(null); setSkills([]); setWants([]); setEdited(false); go(0); }
+  // What was said fills in the same steps, for the nurse to check from the first one.
+  function fromTalk(answers: Record<string, string>) {
+    const h = hear(answers);
+    setUnit(h.unit ?? null); setYears(h.years ?? null); setGoal(h.goal ?? null); setWants(h.wants);
+    setSkills([...new Set([...(h.unit ? UNITS[h.unit].preset : []), ...h.skills])]);
+    setEdited(h.skills.length > 0); setHeard(true); setTalking(false); go(0);
+  }
+  function clear() { saveNurse({ profile: null }); setUnit(null); setYears(null); setSkills([]); setGoal(null); setWants([]); setEdited(false); setHeard(false); go(0); }
 
   if (step === null) return <><h1>Find roles from your skills</h1><p className="ct-muted">Loading…</p></>;
-  if (step === 3) return <Results profile={{ unit: unit!, years: years!, skills, wants }} heading={heading} onChange={() => go(0)} onClear={clear} />;
+  if (talking) return <><p className="ct-muted"><Link href="/nurse">← Open roles</Link></p><Talk onDone={fromTalk} onTap={() => { setTalking(false); go(0); }} /></>;
+  if (step === 3) return <Results profile={{ unit: unit!, years: years!, skills, goal: goal!, wants }} heading={heading} onChange={() => go(0)} onClear={clear} />;
 
   return (
     <div className="ct-apply">
@@ -55,7 +70,8 @@ export default function SkillMatch() {
 
       {step === 0 && (
         <>
-          <p className="ct-lead">Three quick steps, no account. Your answers stay in this browser, and the hospital doesn&apos;t see them.</p>
+          <p className="ct-lead">{heard ? "This is what we heard. Fix anything that's off, and fill in what we missed." : "Three quick steps, no account. Your answers stay in this browser, and the hospital doesn't see them."}</p>
+          {!heard && <p><button type="button" className="ct-link ct-flush" onClick={() => { moved.current = true; setTalking(true); }}>Rather talk? Answer out loud</button></p>}
           <fieldset className="ct-fieldset">
             <legend>Where do you work now?</legend>
             <div className="ct-picks">
@@ -72,7 +88,7 @@ export default function SkillMatch() {
       )}
       {step === 1 && (
         <>
-          <p className="ct-lead">{!edited && skills.length > 0 ? "We ticked a few that are common where you work. Change anything that isn't you." : "Tick what you'd be comfortable doing on your first week."}</p>
+          <p className="ct-lead">{heard ? "We ticked what we heard, plus what's common where you work. Change anything that isn't you." : !edited && skills.length > 0 ? "We ticked a few that are common where you work. Change anything that isn't you." : "Tick what you'd be comfortable doing on your first week."}</p>
           {SKILL_GROUPS.map((g) => (
             <fieldset key={g.title} className="ct-fieldset">
               <legend>{g.title}</legend>
@@ -84,12 +100,20 @@ export default function SkillMatch() {
         </>
       )}
       {step === 2 && (
+        <>
         <fieldset className="ct-fieldset">
-          <legend>Pick any that matter to you, or none</legend>
+          <legend>In your career</legend>
+          <div className="ct-picks">
+            {keys(GOALS).map((g) => <label key={g} className="ct-pick"><input type="radio" name="goal" checked={goal === g} onChange={() => setGoal(g)} /><span>{GOALS[g]}</span></label>)}
+          </div>
+        </fieldset>
+        <fieldset className="ct-fieldset">
+          <legend>In your schedule (pick any, or none)</legend>
           <div className="ct-picks">
             {keys(WANTS).map((w) => <label key={w} className="ct-pick"><input type="checkbox" checked={wants.includes(w)} onChange={() => setWants(toggle(wants, w))} /><span>{WANTS[w]}</span></label>)}
           </div>
         </fieldset>
+        </>
       )}
       <div className="ct-row">
         <button type="button" className="ct-btn" onClick={next}>{step === 2 ? "Show my roles" : "Next"}</button>
@@ -102,18 +126,15 @@ export default function SkillMatch() {
 function Results({ profile, heading, onChange, onClear }: { profile: Profile; heading: React.RefObject<HTMLHeadingElement>; onChange: () => void; onClear: () => void }) {
   const roles = rankRoles(ROLES, profile);
   const paths = suggestPaths(profile);
-  return (
-    <div className="ct-status">
-      <div>
-        <p className="ct-muted"><Link href="/nurse">← Open roles</Link></p>
-        <h1 ref={heading} tabIndex={-1}>Roles that use your skills</h1>
-        <p className="ct-lead">We count the skills you ticked against what each unit uses, and list the closest first. Nobody is scored, and you can apply to any of them.</p>
-      </div>
+  const away = profile.goal === "off"; // then the jobs away from the bedside come first
+  const open = (
+      <section className="ct-section">
+        <h2>Open now</h2>
       <ul className="ct-list ct-gap">
         {roles.map(({ role: r, match: m }) => (
           <li key={r.slug} className="ct-card ct-stack">
             <div>
-              <h2><Link href={`/nurse/${r.slug}`}>{r.title}</Link></h2>
+              <h3 className="ct-first ct-strong"><Link href={`/nurse/${r.slug}`}>{r.title}</Link></h3>
               <p className="ct-muted">{pay(r)} · {r.shift.split(".")[0]}</p>
             </div>
             <p><b>You have {m.have.length} of the {m.have.length + m.build.length} skills this unit uses.</b></p>
@@ -126,21 +147,33 @@ function Results({ profile, heading, onChange, onClear }: { profile: Profile; he
           </li>
         ))}
       </ul>
+      </section>
+  );
+  const others = (
       <section className="ct-section">
-        <p><span className="ct-chip ct-flag">Idea we&apos;re testing</span></p>
-        <h2>Where your skills could take you</h2>
-        <p className="ct-muted">Kinds of jobs to grow into, not openings. Employers differ on degrees and certificates, so check each posting.</p>
+        <h2>Other jobs at {HOSPITAL.name}</h2>
+        <p className="ct-muted">Jobs in the same hospital that nurses often don&apos;t hear about. They&apos;re examples in this prototype, so you can&apos;t apply to them yet. Employers differ on degrees and certificates.</p>
         <ul className="ct-list ct-gap">
           {paths.map(({ path, have, build }) => (
             <li key={path.id} className="ct-card ct-stack">
-              <div><h3 className="ct-first">{path.title}</h3><p className="ct-muted">{path.what}</p></div>
-              {have.length > 0 && <div><h3>You already have</h3><SkillLinksPlain skills={have} /></div>}
+              <div><h3 className="ct-first ct-strong">{path.title}</h3><p className="ct-muted">{path.what} {path.schedule}</p></div>
+              <p><b>You have {have.length} of the {path.skills.length} skills it uses.</b></p>
+              {have.length > 0 && <div><h3>You bring</h3><SkillLinksPlain skills={have} /></div>}
               {build.length > 0 && <div><h3>What to work on</h3><SkillLinks skills={build} /></div>}
             </li>
           ))}
         </ul>
-        <p><Link href="/nurse/toolkit">See every 3-minute guide in the career toolkit</Link></p>
       </section>
+  );
+  return (
+    <div className="ct-status">
+      <div>
+        <p className="ct-muted"><Link href="/nurse">← Open roles</Link></p>
+        <h1 ref={heading} tabIndex={-1}>Roles that use your skills</h1>
+        <p className="ct-lead">We count the skills you ticked against what each job uses, and list the closest first. Nobody is scored, and you can apply to any open role.</p>
+      </div>
+      {away ? <>{others}{open}</> : <>{open}{others}</>}
+      <p><Link href="/nurse/toolkit">See every 3-minute guide in the career toolkit</Link></p>
       <div className="ct-row">
         <button type="button" className="ct-btn ct-ghost" onClick={onChange}>Change my answers</button>
         <button type="button" className="ct-link" onClick={onClear}>Clear my answers</button>
