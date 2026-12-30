@@ -24,8 +24,8 @@ v2, Dec 20, 2026. Follows `product-brief.md` (v2) and `discovery-log.md` (Q1–1
 - **Imagery:** flat brand illustrations, never stock photos. Use them in empty states and on the marketing-facing admin login only. The drawings in `components/proto/Art.tsx` were made for the prototype and can be swapped for the brand's own. Role pages show the hospital's logo, and the recruiter may drop in a unit photo later (TBD, v1.1).
 - **Theme** (Dec 30, after the brand guide and caretalentai.com), the same on the nurse and recruiter pages:
   - A soft teal and violet wash behind each page's heading, fading into off-white. It's a tint of the brand teal and violet, weak enough that slate text on it keeps 4.5:1.
-  - The brand gradient as an accent only: a few words of a landing headline, a short bar under a page title, the line on top of the pay block, progress bars, and the line that closes the footer.
-  - One near-black navy block per page for what matters most: pay on a role page.
+  - The brand gradient as an accent only: a few words of a landing headline, a short bar under a page title, the line on top of the pay block, progress bars, and the line that closes every page.
+  - Near-black navy blocks for the few things that matter most: pay on a role page, and the video screen.
   - Small uppercase labels in deep teal on white, and icons in deep teal on pale teal tiles.
   - "Sample" and "Idea we're testing" are pale teal tags. Amber is kept for things that need attention.
   - The buttons stay solid royal blue with 12 px corners, as in the brand guide. The company site uses gradient pills.

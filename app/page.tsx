@@ -55,6 +55,7 @@ function TeamHome() {
           The earlier prototype (programmatic ads, A/B tests, ad-spend ROI) is still at <Link href="/v1">/v1</Link>.
         </p>
       </main>
+      <div className="ct-footband" />
     </>
   );
 }

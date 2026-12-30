@@ -31,10 +31,10 @@ export function PathArt() {
       <path d="M104 172v-68a8 8 0 0 1 8-8h48v76z" fill="#364ae2" />
       <path d="M156 172V84a8 8 0 0 1 8-8h68a8 8 0 0 1 8 8v88z" fill="#5b4bdb" />
       <path d="M72 116V84a14 14 0 0 1 28 0v32h-11V98h-6v18z" fill="#008075" />
-      <path d="M97 80l14 12" stroke="#008075" strokeWidth="7" strokeLinecap="round" />
+      <path d="M97 80l14 12" fill="none" stroke="#008075" strokeWidth="7" strokeLinecap="round" />
       <circle cx="86" cy="57" r="10" fill="#0e1225" />
       <circle cx="78" cy="51" r="5" fill="#0e1225" />
-      <path d="M86 80v8M82 84h8" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M86 80v8M82 84h8" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
     </svg>
   );
 }

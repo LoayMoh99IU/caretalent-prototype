@@ -72,7 +72,7 @@ function Application({ mine, guide, onRead, sample }: { mine: Applicant; guide: 
       <p className="ct-eyebrow">{sample ? "A made-up nurse, Jamie Rivera" : "Your application"}</p>
       <h1>{r.title} at {HOSPITAL.name}</h1>
       </div>
-      <div className="ct-callout ct-pale" role="status">
+      <div className="ct-callout ct-pale ct-news" role="status">
         {status === "received" && <>Thanks, {mine.name.split(" ")[0]}. Your application arrived. The recruiter will update you within 24 hours, and we&apos;ve emailed you this private link (in the real product).</>}
         {status === "qualified" && <>Good news: the team reviewed your application and wants to move forward. Expect a call about next steps.</>}
         {status === "interview" && <>You&apos;re invited to interview. Check the prep guide below.</>}

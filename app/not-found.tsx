@@ -25,6 +25,7 @@ export default function NotFound() {
           </div>
         </div>
       </main>
+      <div className="ct-footband" />
     </>
   );
 }
