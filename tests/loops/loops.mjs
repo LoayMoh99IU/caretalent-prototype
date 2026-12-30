@@ -1,4 +1,4 @@
-// Feature-loop tests for the role-page prototype (docs/feature-loops.md, L1-L17),
+// Feature-loop tests for the role-page prototype (docs/feature-loops.md, L1-L25),
 // plus link and not-found checks. Runs in a headless browser against the two static sites
 // that scripts/build-site.sh makes: the nurse site, and the team's copy under /team.
 //
@@ -31,7 +31,10 @@ const ROLES = [
   { slug: "ed-rn", title: "Emergency Department RN" },
   { slug: "med-surg-night-rn", title: "Med-Surg Night RN" },
 ];
-const NURSE_PAGES = ["/nurse", ...ROLES.flatMap((r) => [`/nurse/${r.slug}`, `/nurse/${r.slug}/apply`]), "/nurse/status"];
+const TOOLKIT = ["vent", "drips", "rhythm", "triage", "trauma", "discharge", "precept", "charge", "teams", "sheets", "ai"];
+const SENT_GUIDES = ["new-grad", "end-of-life"];
+const NURSE_PAGES = ["/nurse", ...ROLES.flatMap((r) => [`/nurse/${r.slug}`, `/nurse/${r.slug}/apply`, `/nurse/${r.slug}/prep`]), "/nurse/status",
+  "/nurse/match", "/nurse/talk", "/nurse/sample", "/nurse/toolkit", ...TOOLKIT.map((s) => `/nurse/toolkit/${s}`), ...SENT_GUIDES.map((g) => `/nurse/guides/${g}`)];
 
 // ---------- load playwright-core (+ @sparticuz/chromium) ----------
 async function importFrom(name) {
@@ -57,6 +60,8 @@ if (!executablePath) {
     args = sp.args.filter((a) => a !== "--single-process");
   }
 }
+// a stand-in microphone and camera, for the recorder (L20, L21)
+args.push("--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream");
 const browser = await pw.launch({ ...(executablePath ? { executablePath } : {}), args, headless: true });
 // With --single-process (used by @sparticuz/chromium) the browser can exit when the last page closes,
 // so one idle page stays open for the whole run.
@@ -97,6 +102,27 @@ function makeBase(baseUrl) {
 async function ready(page) {
   await page.waitForLoadState("networkidle").catch(() => {});
   await sleep(150); // let React hydrate before clicking buttons
+}
+
+// Next.js loads the pages behind the links on screen ahead of time. A test that jumps to another address
+// while that's going on cuts those requests off, and Next logs "Failed to fetch RSC payload" as an error.
+// A person can't cause it by reading the page, so jumps wait until the page has gone quiet; the message
+// itself is never ignored.
+function settleBeforeJumps(page) {
+  const open = new Set();
+  let last = Date.now();
+  page.on("request", (r) => { if (r.method() === "GET" && r.resourceType() !== "document" && !r.url().startsWith("blob:")) { open.add(r); last = Date.now(); } });
+  for (const e of ["requestfinished", "requestfailed"]) page.on(e, (r) => { if (open.delete(r)) last = Date.now(); });
+  page.on("framenavigated", (f) => { if (f === page.mainFrame() && !page.url().includes("#")) last = Date.now(); });
+  const quiet = async () => {
+    // the page's own idle moment first: on a busy machine, the next request may still be waiting its turn
+    await Promise.race([page.evaluate(() => new Promise((r) => (window.requestIdleCallback ?? setTimeout)(r))).catch(() => {}), sleep(2000)]);
+    await until(() => !open.size && Date.now() - last > 300, 5000, 25);
+  };
+  for (const jump of ["goto", "reload", "goBack", "close"]) {
+    const go = page[jump].bind(page);
+    page[jump] = async (...a) => { await quiet(); open.clear(); return go(...a); };
+  }
 }
 
 // ---------- loop runner ----------
@@ -152,7 +178,7 @@ async function loop(id, title, fn, { baseUrl = BASE_URL, nurseUrl = NURSE_URL, i
       if (u.origin === B.origin && r.status() >= 400 && r.request().resourceType() !== "document") L.errors.push(`HTTP ${r.status()} for ${u.pathname} (on ${at(page.url())})`);
     });
   };
-  L.page = async (vp) => { const p = await ctx.newPage(); await p.setViewportSize(vp); attach(p); return p; };
+  L.page = async (vp) => { const p = await ctx.newPage(); await p.setViewportSize(vp); attach(p); settleBeforeJumps(p); return p; };
   L.nurse = () => L.page(NURSE_VP);
   L.rec = () => L.page(REC_VP);
   L.check = (ok, expected, saw) => { if (!ok) L.fails.push(`${expected} / ${typeof saw === "function" ? saw() : saw}`); return !!ok; };
@@ -226,17 +252,28 @@ async function navCheck(L, page) {
 // ---------- app actions ----------
 const h1 = async (page) => squash(await page.locator("main h1").first().innerText().catch(() => ""));
 
-// Answers the fit questions; choose(questionText) returns "Yes" or "No". Returns true on the details step.
-async function answerQuestions(page, choose = () => "Yes") {
+// The commitment step, between the fit questions and "Your details". talkAbout: labels to tick "I'd like to talk about this" for.
+const COMMIT = "Does this job work for you?";
+const termCard = (page, label) => page.locator("main .ct-card").filter({ has: page.getByRole("heading", { name: label, exact: true }) });
+async function commit(page, talkAbout = []) {
+  for (const t of talkAbout) await termCard(page, t).getByLabel("I'd like to talk about this").check();
+  await page.getByRole("button", { name: talkAbout.length ? "Continue, and talk about it first" : "Yes, this works for me", exact: true }).click();
+  return until(async () => (await h1(page)) === "Your details", 3000);
+}
+
+// Answers the fit questions, up to the commitment step; choose(questionText) returns "Yes" or "No".
+async function answerFit(page, choose = () => "Yes") {
   for (let i = 0; i < 10; i++) {
     const q = await h1(page);
-    if (q === "Your details") return true;
+    if (q === COMMIT) return true;
     await page.getByRole("button", { name: choose(q), exact: true }).click();
     const moved = await until(async () => (await h1(page)) !== q, 3000);
     if (!moved) return false;
   }
   return false;
 }
+// The fit questions and the commitment step. Returns true on the details step.
+const answerQuestions = async (page, choose, talkAbout) => (await answerFit(page, choose)) && commit(page, talkAbout);
 
 async function fillDetails(page, { name, email = "loop.tester@example.com", license = "IN-RN-12345", resume = true, terms = true, source } = {}) {
   if (name !== undefined) await page.getByLabel("Full name").fill(name);
@@ -248,13 +285,13 @@ async function fillDetails(page, { name, email = "loop.tester@example.com", lice
 }
 
 // Full apply from the role page. Returns true when /nurse/status is reached.
-async function applyAs(L, page, slug, name, { choose, source } = {}) {
+async function applyAs(L, page, slug, name, { choose, source, talkAbout } = {}) {
   await L.go(page, `/nurse/${slug}`);
   await page.getByRole("link", { name: /Check if you fit/ }).click();
   await page.waitForURL((u) => L.B.path(u.href) === `/nurse/${slug}/apply`, { timeout: 5000 });
   await ready(page);
   await navCheck(L, page);
-  if (!L.check(await answerQuestions(page, choose), `${slug}: reach "Your details" after answering`, `stuck on "${await h1(page)}"`)) return false;
+  if (!L.check(await answerQuestions(page, choose, talkAbout), `${slug}: reach "Your details" after answering`, `stuck on "${await h1(page)}"`)) return false;
   await fillDetails(page, { name, source });
   await page.getByRole("button", { name: "Send application" }).click();
   const ok = await page.waitForURL((u) => L.B.path(u.href) === "/nurse/status", { timeout: 6000 }).then(() => true, () => false);
@@ -285,6 +322,78 @@ async function waitDash(page, roleTitle, board, pred) {
   return dashCells(page, roleTitle, board);
 }
 
+// ---------- stand-ins for the microphone and the browser's speech tools ----------
+const allowRecording = (L) => L.ctx.grantPermissions(["microphone", "camera"], { origin: L.N.origin });
+// Runs in the page: keeps every track the page opens, so a test can see that all of them were turned off.
+// Setting window.__denyMic makes the browser refuse, as when someone blocks the microphone.
+function watchMedia() {
+  window.__tracks = []; window.__recordings = new Set(); // recordings the page still holds, as blob: addresses
+  const make = URL.createObjectURL.bind(URL), free = URL.revokeObjectURL.bind(URL);
+  URL.createObjectURL = (b) => { const u = make(b); window.__recordings.add(u); return u; };
+  URL.revokeObjectURL = (u) => { window.__recordings.delete(u); free(u); };
+  const md = navigator.mediaDevices;
+  if (!md) return;
+  const real = md.getUserMedia.bind(md);
+  md.getUserMedia = async (c) => {
+    if (window.__denyMic) throw new DOMException("Permission denied", typeof window.__denyMic === "string" ? window.__denyMic : "NotAllowedError");
+    const s = await real(c);
+    window.__tracks.push(...s.getTracks());
+    return s;
+  };
+}
+const liveTracks = (page) => page.evaluate(() => window.__tracks.filter((t) => t.readyState === "live").length);
+const recordingGone = (page, url) => page.evaluate((u) => !window.__recordings.has(u), url);
+const openedTracks = (page) => page.evaluate(() => window.__tracks.map((t) => t.kind).sort().join(","));
+// Runs in the page: SpeechRecognition and speechSynthesis that a test can drive. As in Chrome, cutting off
+// speech ends it with an "interrupted" error, and a blocked microphone gives "not-allowed" and then ends.
+function fakeSpeech() {
+  const sp = window.__sp = { spoken: [], speaking: null, live: 0, starts: 0, mic: "ok", rec: null, readMs: 80 };
+  class Recognition {
+    start() {
+      if (this.on) throw new DOMException("already started", "InvalidStateError");
+      sp.starts++;
+      if (sp.mic === "blocked") { setTimeout(() => { this.onerror?.({ error: "not-allowed" }); this.onend?.(); }, 20); return; }
+      this.on = true; this.results = []; sp.live++; sp.rec = this;
+    }
+    end() { if (!this.on) return; this.on = false; sp.live--; if (sp.rec === this) sp.rec = null; setTimeout(() => this.onend?.(), 10); }
+    stop() { this.end(); }
+    abort() { if (this.on) setTimeout(() => this.onerror?.({ error: "aborted" }), 0); this.end(); }
+  }
+  window.SpeechRecognition = Recognition; window.webkitSpeechRecognition = Recognition;
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+    speak(u) { sp.spoken.push(u.text); sp.speaking = u; setTimeout(() => { if (sp.speaking === u) { sp.speaking = null; u.onend?.({}); } }, sp.readMs); },
+    cancel() { const u = sp.speaking; if (u) { sp.speaking = null; setTimeout(() => u.onerror?.({ error: "interrupted" }), 0); } },
+  } });
+}
+// The nurse says something: guesses first, then the final words.
+async function hear(page, words) {
+  await until(() => page.evaluate(() => window.__sp.live === 1));
+  await page.evaluate((w) => {
+    const r = window.__sp.rec, n = r.results.length;
+    const send = (text, isFinal) => { r.results[n] = { isFinal, 0: { transcript: text } }; r.onresult?.({ resultIndex: n, results: r.results }); };
+    send(w.split(" ").slice(0, 2).join(" "), false); send(w, true);
+  }, words);
+}
+// Is the element where someone can see it, without scrolling and not behind the sticky header?
+const onScreen = async (page, loc) => {
+  const b = await loc.boundingBox().catch(() => null);
+  const top = await page.locator("header.ct-top").evaluate((e) => e.getBoundingClientRect().bottom).catch(() => 0);
+  return !!b && b.y + b.height > top + 8 && b.y < page.viewportSize().height - 8;
+};
+// Everything this browser keeps for the site.
+const kept = (page) => page.evaluate(async () => ({
+  local: { ...localStorage }, session: { ...sessionStorage },
+  db: (await indexedDB.databases?.() ?? []).map((d) => d.name), caches: await caches.keys(), cookies: document.cookie,
+}));
+// The words of something that may not be there, without waiting for it.
+const textOf = async (loc) => ((await loc.count()) ? squash(await loc.first().innerText({ timeout: 1000 }).catch(() => "nothing")) : "nothing");
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const mainText = async (page) => squash(await page.locator("main").innerText());
+// Finds one visible result card, by the job's title.
+const resultCard = (page, title) => page.locator("main li.ct-card").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+const listUnder = async (card, page, heading) => (await card.locator("div").filter({ has: page.getByRole("heading", { name: heading, exact: true }) }).last().locator("li").allInnerTexts().catch(() => [])).map(squash);
+
 const offlineNoStuck = async (page, ms = 2500) => {
   await sleep(ms);
   const main = squash(await page.locator("main").innerText().catch(() => ""));
@@ -311,7 +420,7 @@ await loop("L1", "Browse roles", async (L) => {
     await p.waitForURL((u) => L.B.path(u.href) === "/nurse", { timeout: 5000 }).catch(() => {});
     await ready(p); await navCheck(L, p);
   }
-  L.check(L.B.path(p.url()) === "/nurse" && (await p.locator("main a.ct-role-link").count()) >= 3, "hospital name opens /nurse with the 3 roles", `at ${L.B.path(p.url())}`);
+  L.check(L.B.path(p.url()) === "/nurse" && (await p.locator("main ul.ct-list a.ct-role-link").count()) >= 3, "hospital name opens /nurse with the 3 roles", `at ${L.B.path(p.url())}`);
   await L.both(async () => {
     if (L.B.path(p.url()) !== "/nurse") await L.go(p, "/nurse");
     for (const r of ROLES) {
@@ -338,7 +447,7 @@ await loop("L1", "Browse roles", async (L) => {
       await back.nth(idx).click();
       await p.waitForURL((u) => L.B.path(u.href) === "/nurse", { timeout: 5000 }).catch(() => {});
       await ready(p);
-      L.check((await p.locator("main a.ct-role-link, main li a").count()) >= 3, "back on /nurse with all 3 roles", `at ${L.B.path(p.url())}`);
+      L.check((await p.locator("main ul.ct-list a.ct-role-link").count()) >= 3, "back on /nurse with all 3 roles", `at ${L.B.path(p.url())}`);
     }
   });
 });
@@ -836,7 +945,7 @@ await loop("L15", "Nurse-only site", async (L) => {
   await np.getByRole("link", { name: "See open nursing roles" }).click();
   await np.waitForURL((u) => L.N.path(u.href) === "/nurse", { timeout: 5000 }).catch(() => {});
   await ready(np);
-  L.check(L.N.path(np.url()) === "/nurse" && (await np.locator("main a.ct-role-link").count()) === ROLES.length, "the not-found page's button opens the list of roles", `at ${L.at(np.url())}`);
+  L.check(L.N.path(np.url()) === "/nurse" && (await np.locator("main ul.ct-list a.ct-role-link").count()) === ROLES.length, "the not-found page's button opens the list of roles", `at ${L.at(np.url())}`);
 
   // the built files themselves, leaving out the team's copy
   const files = (await readdir(NURSE_OUT, { recursive: true }).catch(() => [])).filter((f) => !/^team([/\\]|$)/.test(f));
@@ -862,14 +971,83 @@ await loop("L15", "Nurse-only site", async (L) => {
   L.check(/invited to interview/i.test(msg) && (await currentStep(np)) === "Interview", "the nurse site shows Interview", `"${short(msg)}", step "${await currentStep(np)}"`);
 });
 
+// The nurse features' states in one copy: skills steps, results, talking, recorder, commitment, prep, video scenes, sample.
+async function tourNurse(L, p, base, look) {
+  const label = (path, state) => L.at(base.url(path)) + ` (${state})`;
+  const open = async (path) => { await p.goto(base.url(path)); await ready(p); };
+  const press = async (name, scope = p) => { await scope.getByRole("button", { name, exact: typeof name === "string" }).click(); await sleep(120); };
+  // skills steps: what's missing on each, then the results
+  const M = "/nurse/match";
+  await open(M);
+  await press("Next"); await look(p, label(M, "step 1, nothing picked"));
+  await press("See a sample result"); await look(p, label(M, "sample result"));
+  await press("Start with my own skills");
+  await p.getByLabel("Somewhere else, or just starting").check(); await p.getByLabel("Less than 1 year").check();
+  await press("Next"); await press("Next"); await look(p, label(M, "step 2, nothing ticked"));
+  await p.getByLabel("Clear handoffs").check(); await p.getByLabel("Wound care").check();
+  await press("Next"); await press("Show my roles"); await look(p, label(M, "step 3, nothing picked"));
+  await p.getByLabel("Leave the bedside").check(); await p.getByLabel("Days, not nights").check(); await p.getByLabel("Fewer weekends").check();
+  await look(p, label(M, "step 3, picked"));
+  await press("Show my roles"); await look(p, label(M, "results"));
+  // role page with the skills marked, and the video on its last scene and playing
+  const R = "/nurse/med-surg-night-rn", I = "/nurse/icu-night-rn";
+  await open(R); await look(p, label(R, "skills marked"));
+  await open(I);
+  await press(/^7 AM/); await look(p, label(I, "last scene picked"));
+  await press("Play again"); await look(p, label(I, "video playing"));
+  // talking, with a stand-in for the browser's speech tools (fakeSpeech, below)
+  const T = "/nurse/talk";
+  await open(T);
+  await press("Answer out loud"); await until(() => p.evaluate(() => window.__sp.live === 1)); await look(p, label(T, "listening"));
+  await hear(p, "I work in the ICU"); await press("Stop listening"); await until(() => p.getByRole("button", { name: "Say more" }).isVisible());
+  await look(p, label(T, "heard"));
+  await p.evaluate(() => { window.__sp.mic = "blocked"; });
+  await press("Say more"); await until(() => p.locator("main .ct-errtext").isVisible()); await look(p, label(T, "microphone blocked"));
+  await press("Next question"); await press("Skip"); await press("Skip"); await press("Skip"); await look(p, label(T, "what we heard"));
+  // commitment form and the recorder
+  const A = "/nurse/icu-night-rn/apply";
+  await open(A);
+  if (!L.check(await answerFit(p), "reach the commitment step", `at "${await h1(p)}"`)) return false;
+  await look(p, label(A, "commitment"));
+  await termCard(p, "Schedule").getByLabel("I'd like to talk about this").check(); await look(p, label(A, "commitment, talk about schedule"));
+  await press("Continue, and talk about it first");
+  for (const [kind, start] of [["voice", "Record your voice"], ["video", "Record a video"]]) {
+    await p.getByRole("radio", { name: start }).check(); await p.locator("main summary").click(); await look(p, label(A, `${kind} resume, sample open`));
+    await p.evaluate(() => { window.__denyMic = true; }); await press(start); await until(() => p.locator("main .ct-errtext").isVisible()); await look(p, label(A, `${kind} resume, blocked`));
+    await p.evaluate(() => { window.__denyMic = false; }); await press(start);
+    if (!L.check(await until(() => p.getByRole("button", { name: "Stop recording" }).isVisible()), `${kind} recording starts`, "no Stop button")) return false;
+    await look(p, label(A, `${kind} resume, recording`));
+    await sleep(700); await press("Stop recording");
+    if (!L.check(await until(() => p.getByRole("button", { name: "Record again" }).isVisible()), `${kind} recording stops`, "no Record again button")) return false;
+    await look(p, label(A, `${kind} resume, recorded`));
+  }
+  // interview prep
+  const P = "/nurse/icu-night-rn/prep";
+  await open(P);
+  await p.locator("main summary").click(); await look(p, label(P, "sample answer open"));
+  await press("Record your voice"); await until(() => p.getByRole("button", { name: "Stop recording" }).isVisible()); await look(p, label(P, "recording"));
+  await sleep(700); await press("Stop recording"); await until(() => p.getByRole("button", { name: "Record again" }).isVisible()); await look(p, label(P, "recorded"));
+  await press("Next question");
+  for (const box of await p.locator('main input[type="checkbox"]').all()) await box.check();
+  await look(p, label(P, "question 2, checklist done"));
+  const S = "/nurse/sample";
+  await open(S); await p.getByLabel("I've read it").check(); await look(p, label(S, "guide read"));
+  await p.evaluate(() => localStorage.clear());
+  return true;
+}
+
 // Every screen worth looking at in both copies, in the states a person can reach: calls look(page, label) on each.
 async function tour(L, vp, look) {
+  await allowRecording(L);
+  await L.ctx.addInitScript(fakeSpeech);
+  await L.ctx.addInitScript(watchMedia);
   const p = await L.page(vp);
   const see = async (base, path, state = "") => { await p.goto(base.url(path)); await ready(p); await look(p, L.at(base.url(path)) + state); };
   for (const base of [L.N, L.T]) {
     const label = (path, state) => L.at(base.url(path)) + ` (${state})`;
     await p.goto(base.url("/")); await p.evaluate(() => localStorage.clear());
     for (const path of base === L.N ? NURSE_SITE_PAGES : ["/", ...NURSE_PAGES]) await see(base, path);
+    if (!(await tourNurse(L, p, base, look))) return;
     // apply: license stop, details, errors; then the status page and the header link
     const applyPath = "/nurse/icu-night-rn/apply";
     await p.goto(base.url(applyPath)); await ready(p);
@@ -897,6 +1075,8 @@ async function tour(L, vp, look) {
   await p.locator(".ct-toast").getByRole("button", { name: "Undo" }).click(); await sleep(150);
   await row.getByRole("button", { name: "Interview", exact: true }).click(); await sleep(300);
   await look(p, "/recruiter/applicants (after a change)");
+  await row.locator("select").selectOption({ label: "Joining an interview on Teams" }); await sleep(150);
+  await look(p, "/recruiter/applicants (guide sent)");
   await p.goto(L.T.url("/recruiter/review")); await ready(p);
   const items = p.locator("ul.ct-confirm > li");
   await items.nth(0).locator("input").fill("$6 an hour");
@@ -907,6 +1087,10 @@ async function tour(L, vp, look) {
   await p.getByRole("button", { name: /^Approve/ }).click();
   await until(async () => /final OK/i.test(await h1(p)), 4000);
   await look(p, "/recruiter/review (approved)");
+  await p.getByRole("button", { name: /^Take off.*ICU/ }).click(); await p.getByRole("button", { name: /^See scenes.*Med-Surg/ }).click(); await sleep(100);
+  await look(p, "/recruiter/review (a video taken off, scenes open)");
+  await p.getByRole("button", { name: "Play", exact: true }).click(); await sleep(100);
+  await look(p, "/recruiter/review (scenes playing)");
   return p;
 }
 // One line per problem, with the screens it shows on, so a site-wide slip doesn't print fifty times.
@@ -961,6 +1145,15 @@ await loop("L16", "Skip to content", async (L) => {
   await answerQuestions(t); await quiet("answering the questions");
   await fillDetails(t, { name: "Parker L16skip" });
   await t.getByRole("button", { name: "Send application" }).click(); await t.waitForURL(/status$/); await quiet("sending the application");
+  await t.getByRole("link", { name: "Open your prep guide" }).click(); await t.waitForURL(/prep$/); await quiet("opening the prep guide");
+  await t.getByRole("button", { name: "Next question" }).click(); await quiet("the next practice question");
+  await t.goto(L.N.url("/nurse")); await quiet("the roles");
+  await t.getByRole("link", { name: /^Start from your skills/ }).click(); await t.waitForURL(/match$/); await quiet("tapping Start from your skills");
+  await t.getByLabel("ICU", { exact: true }).check(); await t.getByLabel("1 to 2 years").check();
+  await t.getByRole("button", { name: "Next" }).click(); await quiet("skills step 1");
+  await t.getByRole("button", { name: "Next" }).click(); await quiet("skills step 2");
+  await t.getByLabel("I'm not sure yet").check(); await t.getByRole("button", { name: "Show my roles" }).click(); await quiet("the results");
+  await t.locator("main").getByRole("link", { name: "Triage", exact: true }).first().click(); await t.waitForURL(/toolkit\/triage$/); await quiet("opening a guide");
   const r = await L.rec();
   await r.goto(L.T.url("/recruiter")); await ready(r);
   for (const tab of ["Role pages", "Applicants", "Job board links", "Dashboard"]) {
@@ -1082,9 +1275,714 @@ await loop("L17", "Brand", async (L) => {
     }
   }
   for (const i of icons) { const r = await fetch(i); L.check(r.status === 200, "browser tab icon loads", `HTTP ${r.status} for ${i}`); }
-  L.check(labels > 0 && screens >= 60, "looked at labels and every screen", `${labels} labels on ${screens} screens`); // guards against a silent no-op
+  L.check(labels > 0 && screens >= 220, "looked at labels and every screen", `${labels} labels on ${screens} screens`); // guards against a silent no-op
   reportOnce(L, m);
 });
+
+// =====================================================================
+// The nurse features of December 30 (docs/nurse-features.md)
+// What each unit uses, written out here on purpose so a slip in lib/nurse.ts shows.
+const UNIT_SKILLS = {
+  "ICU Night RN": ["Ventilator care", "Titrating drips", "Reading heart rhythms", "Acting fast when a patient gets worse", "Clear handoffs", "Talking with families"],
+  "Emergency Department RN": ["Triage", "Trauma care", "IV starts and blood draws", "Acting fast when a patient gets worse", "Managing several patients at once", "Talking with families"],
+  "Med-Surg Night RN": ["Post-op care", "Pain management", "Wound care", "Managing several patients at once", "Clear handoffs", "Caring for older adults"],
+};
+const MEDSURG_PRESET = ["Post-op care", "Pain management", "Wound care", "Managing several patients at once", "Clear handoffs", "Discharge planning"];
+const tickedBoxes = (page) => page.locator("main .ct-pick").filter({ has: page.locator("input:checked") }).allInnerTexts().then((x) => x.map(squash));
+const section = (page, re) => page.locator("main section.ct-section").filter({ has: page.getByRole("heading", { level: 2, name: re }) });
+
+// L18 Roles from your skills
+await loop("L18", "Roles from your skills", async (L) => {
+  const p = await L.nurse();
+  await L.both(async () => {
+    await p.goto(L.B.url("/nurse")); await p.evaluate(() => localStorage.clear());
+    await L.go(p, "/nurse");
+    await p.getByRole("link", { name: /^Start from your skills/ }).click();
+    await p.waitForURL((u) => L.B.path(u.href) === "/nurse/match"); await ready(p); await navCheck(L, p);
+    // each step says what's missing, where the nurse can see it
+    const alert = p.locator("main").getByRole("alert");
+    const missing = async (step, re) => {
+      L.check(re.test(squash(await textOf(alert))), `${step} says what's missing`, `"${short(await textOf(alert))}"`);
+      L.check(await onScreen(p, alert), `${step}: the message is on the screen at 390 px`, "it's scrolled out of sight");
+    };
+    await button(p, "Next").click(); await sleep(150);
+    await missing("step 1, nothing picked", /where you work/i);
+    await p.getByLabel("Med-surg", { exact: true }).check();
+    await button(p, "Next").click(); await sleep(150);
+    await missing("step 1, no years picked", /how long/i);
+    await p.getByLabel("3 to 5 years").check();
+    await button(p, "Next").click(); await sleep(150);
+    L.check((await h1(p)) === "What are you good at?" && (await alert.count()) === 0, "step 2 shows, without the old message", await h1(p));
+    L.check(await p.evaluate(() => document.activeElement?.tagName === "H1"), "moving on puts the reader at the new heading", await p.evaluate(() => document.activeElement?.tagName));
+    const pre = await tickedBoxes(p);
+    L.check(pre.sort().join() === [...MEDSURG_PRESET].sort().join(), "the skills common in med-surg are ticked to check", pre.join(", "));
+    for (const s of pre) await p.getByLabel(s, { exact: true }).uncheck();
+    await button(p, "Next").click(); await sleep(150);
+    await missing("step 2, nothing ticked", /at least one skill/i);
+    for (const s of [...MEDSURG_PRESET, "Titrating drips"]) await p.getByLabel(s, { exact: true }).check();
+    await button(p, "Next").click(); await sleep(150);
+    await button(p, "Show my roles").click(); await sleep(150);
+    await missing("step 3, nothing picked", /what you.d like next/i);
+    // back and forth keeps the answers
+    await button(p, "Back").click(); await sleep(100); await button(p, "Back").click(); await sleep(100);
+    L.check((await p.getByLabel("Med-surg", { exact: true }).isChecked()) && (await p.getByLabel("3 to 5 years").isChecked()), "Back keeps the answers", "gone");
+    await button(p, "Next").click(); await sleep(100);
+    L.check(await p.getByLabel("Titrating drips").isChecked(), "Back keeps the ticks", "gone");
+    await button(p, "Next").click(); await sleep(100);
+    await p.getByLabel("Stay at the bedside").check(); await p.getByLabel("Days, not nights").check(); await p.getByLabel("Fewer weekends").check();
+    await button(p, "Show my roles").click(); await sleep(200);
+
+    // the results
+    const have = [...MEDSURG_PRESET, "Titrating drips"];
+    const results = async (when) => {
+      if (!L.check((await h1(p)) === "Roles that use your skills", `${when}: results show`, `heading "${await h1(p)}"`)) return false;
+      const open = section(p, "Open now").locator("li.ct-card");
+      const seen = [];
+      for (const card of await open.all()) seen.push([squash(await card.getByRole("heading", { level: 3 }).first().innerText()), Number((await card.innerText()).match(/You have (\d+) of the 6/)?.[1])]);
+      L.check(seen.map(([t]) => t).sort().join() === ROLES.map((r) => r.title).sort().join(), `${when}: every open role shows`, JSON.stringify(seen));
+      L.check(seen.every(([, n], i) => !i || seen[i - 1][1] >= n), `${when}: most skills in common first`, JSON.stringify(seen));
+      for (const [t, n] of seen) L.check(n === UNIT_SKILLS[t]?.filter((s) => have.includes(s)).length, `${when}: ${t} counts the skills right`, `${n}`);
+      return true;
+    };
+    if (!(await results("first time"))) return;
+    for (const r of ROLES) {
+      const card = resultCard(p, r.title);
+      const bring = await listUnder(card, p, "You bring"), build = await listUnder(card, p, "You could build");
+      L.check(bring.join() === UNIT_SKILLS[r.title].filter((s) => have.includes(s)).join(), `${r.title}: what the nurse has`, bring.join(", "));
+      L.check(build.join() === UNIT_SKILLS[r.title].filter((s) => !have.includes(s)).join(), `${r.title}: what the nurse could build`, build.join(", "));
+    }
+    const checks = async (t) => (await listUnder(resultCard(p, t), p, "Check before you apply")).join(" ");
+    const icu = await checks("ICU Night RN"), ed = await checks("Emergency Department RN"), ms = await checks("Med-Surg Night RN");
+    L.check(/night role/.test(icu) && /every third weekend/.test(icu) && /1 year of ICU/.test(icu), "ICU: check nights, weekends and experience", icu);
+    L.check(/rotate/.test(ed) && /every other weekend/.test(ed) && !/They'll ask/.test(ed), "ED: check rotating shifts and weekends, and med-surg counts as acute care", ed);
+    L.check(/night role/.test(ms) && /every third weekend/.test(ms) && !/They'll ask/.test(ms), "Med-surg: check nights and weekends", ms);
+    L.check(!/bedside/.test(icu + ed + ms), "no bedside warning for a nurse who wants to stay there", icu);
+    const h2s = async () => (await p.locator("main h2").allInnerTexts()).map(squash);
+    L.check(/^Open now$/.test((await h2s())[0]) && /^Other jobs at/.test((await h2s())[1]), "open roles first, then the other jobs in the hospital", (await h2s()).join(" / "));
+    const others = section(p, /^Other jobs/);
+    L.check((await others.locator("li.ct-card").count()) >= 1 && /can.t apply to them yet/.test(squash(await others.innerText())), "other jobs show, and say nobody can apply to them yet", short(await textOf(others)));
+
+    // a guide and back
+    await resultCard(p, "Emergency Department RN").getByRole("link", { name: "Triage", exact: true }).click();
+    await p.waitForURL((u) => L.B.path(u.href) === "/nurse/toolkit/triage"); await ready(p); await navCheck(L, p);
+    L.check((await p.getByRole("heading", { name: "Three things to do" }).count()) === 1 && (await p.locator("main ol li").count()) === 3, "the guide gives three things to do", `${await p.locator("main ol li").count()}`);
+    L.check(/Idea we.re testing/.test(await mainText(p)), "the guide says it's an idea being tested", "it doesn't");
+    await p.getByRole("link", { name: "See how your skills match the open roles" }).click();
+    await p.waitForURL((u) => L.B.path(u.href) === "/nurse/match"); await ready(p);
+    await results("back from the guide by its link");
+    await resultCard(p, "Emergency Department RN").getByRole("link", { name: "Triage", exact: true }).click();
+    await p.waitForURL((u) => L.B.path(u.href) === "/nurse/toolkit/triage"); await ready(p);
+    await p.goBack(); await ready(p);
+    await results("back from the guide with the browser's Back");
+    await p.reload(); await ready(p);
+    await results("after a reload");
+
+    // role pages mark the skills
+    for (const r of ROLES) {
+      await L.go(p, `/nurse/${r.slug}`);
+      const list = p.locator("main ul.ct-skilllist li");
+      const marked = (await list.filter({ hasText: "(you have this)" }).allInnerTexts()).map((x) => squash(x).replace(" (you have this)", ""));
+      L.check(marked.join() === UNIT_SKILLS[r.title].filter((s) => have.includes(s)).join() && (await list.count()) === 6, `${r.slug} marks the nurse's skills`, marked.join(", "));
+    }
+
+    // kept in this browser under the nurse's own key only
+    const k = await kept(p);
+    const where = Object.entries({ ...k.local, ...k.session }).filter(([, v]) => /medsurg|3to5|postop/.test(v)).map(([n]) => n);
+    L.check(where.join() === "ct-nurse-v1", "the answers are kept in the nurse's own store only", where.join(", ") || "not kept");
+
+    // change them, with the goal that puts the other jobs first
+    await L.go(p, "/nurse/match");
+    await button(p, "Change my answers").click(); await sleep(150);
+    L.check(await p.getByLabel("Med-surg", { exact: true }).isChecked(), "Change my answers keeps what was picked", "empty");
+    await button(p, "Next").click(); await sleep(100); await button(p, "Next").click(); await sleep(100);
+    await p.getByLabel("Leave the bedside").check(); await button(p, "Show my roles").click(); await sleep(200);
+    await results("after a change");
+    L.check(/^Other jobs at/.test((await h2s())[0]), "other jobs come first for a nurse who wants to leave the bedside", (await h2s()).join(" / "));
+    L.check((await Promise.all(ROLES.map((r) => checks(r.title)))).every((x) => /bedside role/.test(x)), "each open role then says it's at the bedside", "one doesn't");
+    L.check(!/Charge nurse/.test(await others.innerText()), "no bedside job among the others then", "Charge nurse shows");
+
+    // the recruiter side never gets the answers
+    if (await applyAs(L, p, "med-surg-night-rn", "Noor L18skills")) {
+      const rp = await L.rec();
+      const outside = [];
+      rp.on("request", (r) => { if (r.method() !== "GET") outside.push(r.url()); });
+      for (const path of RECRUITER_PAGES) {
+        await L.go(rp, path, L.T);
+        const t = await mainText(rp);
+        L.check(!/Leave the bedside|Titrating drips|3 to 5 years/.test(t), `${path} shows none of the skills answers`, short(t.match(/.{0,40}(Leave the bedside|Titrating drips|3 to 5 years).{0,40}/)?.[0]));
+      }
+      const db = (await kept(rp)).local["ct-proto-localdb-v1"] ?? "";
+      L.check(/Noor L18skills/.test(db) && !/medsurg"|3to5|postop|"off"/.test(db), "nothing of the answers is in what was sent", short(db));
+      L.check(!outside.length, "nothing is sent from the recruiter side", outside.join(", "));
+      await rp.close();
+    }
+
+    // clear
+    await L.go(p, "/nurse/match");
+    await button(p, "Clear my answers").click(); await sleep(150);
+    L.check((await p.locator("main input:checked").count()) === 0, "Clear empties the steps", `${await p.locator("main input:checked").count()} still picked`);
+    L.check(!/medsurg|postop/.test(JSON.stringify((await kept(p)).local)), "Clear removes the answers from this browser", short((await kept(p)).local["ct-nurse-v1"]));
+    await p.reload(); await ready(p);
+    L.check((await h1(p)) === "Find roles from your skills" && (await p.locator("main input:checked").count()) === 0, "still cleared after a reload", await h1(p));
+    await L.go(p, "/nurse/med-surg-night-rn");
+    L.check((await p.getByText("(you have this)").count()) === 0, "role pages no longer mark skills", "still marked");
+
+    // the sample result
+    await L.go(p, "/nurse/match");
+    await button(p, "See a sample result").click(); await sleep(200);
+    L.check(/Sample result/.test(await mainText(p)) && /made-up nurse/.test(await mainText(p)) && (await h1(p)) === "Roles that use your skills", "the sample result is marked as a sample", await h1(p));
+    L.check((await section(p, "Open now").locator("li.ct-card").count()) === 3, "the sample shows every open role", "fewer");
+    L.check(!/"unit"/.test(JSON.stringify((await kept(p)).local)), "the sample isn't kept as the nurse's own answers", "kept");
+    await button(p, "Start with my own skills").click(); await sleep(150);
+    L.check((await h1(p)) === "Find roles from your skills" && (await p.locator("main input:checked").count()) === 0, "from the sample, the nurse starts with empty steps", await h1(p));
+  });
+});
+
+// L19 Talk instead of tap
+await loop("L19", "Talk instead of tap", async (L) => {
+  await L.ctx.addInitScript(fakeSpeech);
+  const p = await L.nurse();
+  const box = p.locator("main textarea");
+  const listening = () => until(() => p.evaluate(() => window.__sp.live === 1), 4000);
+  await L.go(p, "/nurse");
+  await p.getByRole("link", { name: /^Rather talk than type/ }).click();
+  await p.waitForURL((u) => L.B.path(u.href) === "/nurse/talk"); await ready(p); await navCheck(L, p);
+  L.check(/some browsers send the sound to their own speech service/.test(await mainText(p)), "the page says where the sound may go, before the first answer", "it doesn't");
+  L.check((await p.evaluate(() => window.__sp.starts + window.__sp.spoken.length)) === 0, "nothing listens or speaks before the nurse taps", "it does");
+  // question 1, by voice
+  await button(p, "Answer out loud").click();
+  if (!L.check(await listening(), "it listens after reading the question", "not listening")) return;
+  L.check((await p.evaluate(() => window.__sp.spoken[0])) === (await h1(p)), "the question is read out loud", await p.evaluate(() => window.__sp.spoken.join(" / ")));
+  await hear(p, "I've worked in the ICU"); await sleep(100);
+  L.check((await box.inputValue()) === "I've worked in the ICU", "the words show as they're heard", `"${await box.inputValue()}"`);
+  await hear(p, "for five ears"); await sleep(100);
+  L.check((await box.inputValue()) === "I've worked in the ICU for five ears", "more words are added to the first", `"${await box.inputValue()}"`);
+  await button(p, "Stop listening").click();
+  L.check(await until(() => p.evaluate(() => window.__sp.live === 0)), "Stop listening stops it", "still listening");
+  await box.fill((await box.inputValue()).replace("ears", "years")); // fix a word
+  await button(p, "Next question").click();
+  // question 2: asked out loud too, now that they've answered by voice
+  if (!L.check(await listening(), "the next question is read and listened to", "not listening")) return;
+  await hear(p, "Older patients mostly. I'm good with ventilators and talking with families, and I do IVs"); await sleep(100);
+  await button(p, "Next question").click();
+  L.check(await listening(), "question 3 listens", "not listening");
+  L.check((await p.evaluate(() => window.__sp.live)) === 1, "only one question listens at a time", `${await p.evaluate(() => window.__sp.live)}`);
+  await button(p, "Back").click(); await sleep(150);
+  L.check(/ventilators/.test(await box.inputValue()) && (await p.evaluate(() => window.__sp.live)) === 0, "Back shows the earlier answer and stops listening", `"${await box.inputValue()}"`);
+  await button(p, "Next question").click(); await listening();
+  await button(p, "Skip").click();
+  L.check(await until(async () => /schedule/i.test(await h1(p))), "Skip goes on without an answer", await h1(p));
+  await listening(); await hear(p, "Days, and fewer weekends"); await sleep(100);
+  await button(p, "See what we heard").click(); await sleep(300);
+  L.check((await p.evaluate(() => window.__sp.live)) === 0, "it stops listening at the end", "still on");
+  // the steps, filled in to check
+  L.check(/This is what we heard/.test(await mainText(p)) && (await tickedBoxes(p)).join() === "ICU,3 to 5 years", "step 1 is filled in from the answers", (await tickedBoxes(p)).join(", "));
+  await button(p, "Next").click(); await sleep(150);
+  const skills = await tickedBoxes(p);
+  L.check(["Ventilator care", "Talking with families", "Caring for older adults", "IV starts and blood draws", "Titrating drips"].every((s) => skills.includes(s)), "step 2 ticks what was heard, plus what's common in the ICU", skills.join(", "));
+  await button(p, "Next").click(); await sleep(150);
+  L.check((await tickedBoxes(p)).join() === "Days, not nights,Fewer weekends", "step 3 has the schedule, and leaves the skipped question open", (await tickedBoxes(p)).join(", "));
+  await p.getByLabel("Try a new unit").check(); await button(p, "Show my roles").click(); await sleep(200);
+  L.check((await h1(p)) === "Roles that use your skills", "the results show", await h1(p));
+  // a guide and back, and a reload, as in L18: the answers survive
+  await p.locator("main ul.ct-skilllist a").first().click(); await p.waitForURL(/toolkit\//); await ready(p);
+  await p.goBack(); await ready(p);
+  L.check((await h1(p)) === "Roles that use your skills", "Back from a guide shows the results again", `"${await h1(p)}"`);
+
+  // leaving the page while it listens, and while it still reads the question
+  for (const [what, readMs] of [["listening", 80], ["reading out loud", 60000]]) {
+    await p.evaluate(() => localStorage.clear());
+    await L.go(p, "/nurse/talk");
+    await p.evaluate((ms) => { window.__sp.readMs = ms; }, readMs);
+    await button(p, "Answer out loud").click();
+    if (what === "listening") await listening(); else await until(() => p.evaluate(() => !!window.__sp.speaking));
+    await p.getByRole("link", { name: "← Open roles" }).click();
+    await p.waitForURL((u) => L.B.path(u.href) === "/nurse"); await sleep(600);
+    const s = await p.evaluate(() => ({ live: window.__sp.live, speaking: !!window.__sp.speaking, starts: window.__sp.starts }));
+    L.check(!s.speaking, `leaving while it's ${what} stops the reading`, "still speaking");
+    L.check(s.live === 0 && s.starts === (what === "listening" ? 1 : 0), `leaving while it's ${what}: the microphone is off`, `listening on ${L.at(p.url())} (${s.live} on, started ${s.starts} times)`);
+  }
+
+  // what's said means what it says: "not", and words that only look like a match
+  for (const [answers, wrong, why] of [
+    [["", "", "I don't want to leave the bedside", ""], "Leave the bedside", '"I don\'t want to leave the bedside" doesn\'t pick Leave the bedside'],
+    [["", "", "", "Anything but nights"], "Nights", '"Anything but nights" doesn\'t pick Nights'],
+    [["I'm 45 years old and work in the ICU", "", "", ""], "6 years or more", '"45 years old" isn\'t read as years of nursing'],
+  ]) {
+    await L.go(p, "/nurse/talk");
+    for (const a of answers) { if (a) await box.fill(a); await p.getByRole("button", { name: /^(Skip|Next question|See what we heard)$/ }).click(); await sleep(60); }
+    const picked = await tickedBoxes(p);
+    if (!picked.some((x) => /year/.test(x))) await p.getByLabel("1 to 2 years").check();
+    if (!answers[0]) await p.getByLabel("ICU", { exact: true }).check();
+    await button(p, "Next").click(); await sleep(80); await button(p, "Next").click(); await sleep(80);
+    L.check(![...picked, ...(await tickedBoxes(p))].includes(wrong), why, `it picks "${wrong}"`);
+  }
+
+  // the microphone blocked: a message, and typing the whole way
+  await L.go(p, "/nurse/talk");
+  await p.evaluate(() => { window.__sp.mic = "blocked"; window.__sp.readMs = 3000; }); // about how long a real voice takes to read a question
+  await button(p, "Answer out loud").click();
+  const err = p.locator("main").getByRole("alert");
+  L.check(await until(async () => /blocking the microphone.*type your answer/i.test(squash(await err.innerText()))), "blocked microphone: a plain message that offers typing", short(await textOf(err)));
+  for (const a of ["ICU for two years", "ventilators", "lead a team", "nights"]) {
+    L.check(await until(() => box.isEditable(), 400), `blocked microphone: "${short(await h1(p), 40)}" can be typed into at once`, "the box is locked while the page reads the question and tries the microphone again");
+    if (!(await until(() => box.isEditable(), 4000))) return;
+    await box.fill(a);
+    await p.getByRole("button", { name: /^(Next question|See what we heard)$/ }).click(); await sleep(50);
+  }
+  await until(async () => (await h1(p)) === "Find roles from your skills");
+  L.check((await tickedBoxes(p)).join() === "ICU,1 to 2 years", "typed answers fill in the steps too", (await tickedBoxes(p)).join(", "));
+
+  // no speech tools at all, on the nurse site
+  L.B = L.N;
+  await L.ctx.addInitScript(() => { for (const k of ["SpeechRecognition", "webkitSpeechRecognition", "speechSynthesis", "SpeechSynthesisUtterance"]) delete window[k]; });
+  const q = await L.nurse();
+  await L.go(q, "/nurse/talk");
+  L.check(await q.evaluate(() => !("speechSynthesis" in window) && !window.SpeechRecognition && !window.webkitSpeechRecognition), "the browser has no speech tools for this part", "it has");
+  L.check((await button(q, "Answer out loud").count()) === 0 && /can.t turn speech into words/.test(await mainText(q)), "without speech tools: no microphone button, and it says why", short(await mainText(q)));
+  for (const a of ["Emergency, ten years", "triage and trauma", "stay at the bedside", "nights"]) { await q.locator("main textarea").fill(a); await q.getByRole("button", { name: /^(Next question|See what we heard)$/ }).click(); await sleep(80); }
+  L.check((await tickedBoxes(q)).join() === "Emergency,6 years or more", "typing fills in the steps", (await tickedBoxes(q)).join(", "));
+  await L.go(q, "/nurse/talk");
+  await button(q, "Tap through the questions instead").click(); await sleep(150);
+  L.check((await h1(q)) === "Find roles from your skills" && (await q.locator("main input:checked").count()) === 0, "tapping instead starts the steps", await h1(q));
+});
+
+// L20 Voice or video resume
+await loop("L20", "Voice or video resume", async (L) => {
+  await allowRecording(L);
+  await L.ctx.addInitScript(watchMedia);
+  // The stand-in database doesn't keep the resume name, so note what the page hands over for it.
+  let noted = 0;
+  await L.ctx.route(/\/_next\/static\/chunks\/.*\.js$/, async (route) => {
+    const r = await route.fetch(); const js = await r.text();
+    const out = js.replace(/p_resume_name:/g, () => { noted++; return "p_resume_name:globalThis.__resumeName="; });
+    await route.fulfill({ response: r, body: out });
+  });
+  const p = await L.nurse();
+  const sent = []; // anything that isn't a plain page load
+  L.ctx.on("request", (r) => { if (r.method() !== "GET" || r.postDataBuffer()) sent.push(`${r.method()} ${r.url()}`); });
+  L.ctx.on("request", (r) => { if (/^data:|[A-Za-z0-9+/=%]{400,}/.test(r.url())) sent.push(`long address ${short(r.url(), 80)}`); });
+  const alert = p.locator("main form").getByRole("alert");
+  const start = async (kind) => { await p.getByRole("radio", { name: kind === "voice" ? "Record your voice" : "Record a video" }).check(); };
+  const record = async (name) => { await button(p, name).click(); return until(() => button(p, "Stop recording").isVisible(), 5000); };
+  const stop = async () => { await button(p, "Stop recording").click(); return until(() => button(p, "Record again").isVisible(), 5000); };
+  const send = () => button(p, "Send application").click();
+  const reachDetails = async (slug = "icu-night-rn") => { await L.go(p, `/nurse/${slug}/apply`); return L.check(await answerQuestions(p), "reach details", `at "${await h1(p)}"`); };
+  const src = (sel) => p.locator(`main ${sel}`).getAttribute("src");
+  const gone = (url) => recordingGone(p, url);
+  const nothingKept = async (when) => {
+    const all = JSON.stringify(await kept(p));
+    const m = all.match(/.{0,30}(blob:|data:|base64|webm|[A-Za-z0-9+/]{300,}).{0,30}/i);
+    L.check(!m, `${when}: nothing of the recording is stored`, short(m?.[0]));
+    const k = await kept(p);
+    L.check(!Object.keys(k.session).length && !k.db.length && !k.caches.length && !k.cookies, `${when}: no other storage is used`, JSON.stringify({ session: k.session, db: k.db, caches: k.caches, cookies: k.cookies }));
+  };
+
+  await L.both(async (copy) => {
+    await p.goto(L.B.url("/nurse")); await p.evaluate(() => localStorage.clear());
+    if (!(await reachDetails())) return;
+    // on arrival the nurse sees the top of the form, not the middle of it
+    L.check(await onScreen(p, p.locator("main h1")), '"Your details" opens at its heading at 390 px', "the page stays scrolled down, past the name and email boxes");
+    await fillDetails(p, { name: "Reese L20voice", resume: false });
+    // send without one
+    await start("voice");
+    await send(); await sleep(150);
+    L.check(/Record your voice resume, or pick another way/.test(squash(await textOf(alert))), "sending without a recording says what's missing", short(await textOf(alert)));
+    L.check(await onScreen(p, alert), "that message is on the screen at 390 px", "it's scrolled out of sight");
+    // record, with the questions one at a time
+    if (!L.check(await record("Record your voice"), "voice recording starts", squash(await p.locator(".ct-recorder").innerText()))) return;
+    L.check((await openedTracks(p)) === "audio" && (await liveTracks(p)) === 1, "voice uses the microphone only", await openedTracks(p));
+    L.check(/Question 1 of 4/i.test(await p.locator(".ct-recorder").innerText()), "the first question shows", squash(await p.locator(".ct-recorder").innerText()));
+    await button(p, "Next question").click(); await sleep(100);
+    L.check(/Question 2 of 4/i.test(await p.locator(".ct-recorder").innerText()), "the next question shows while recording", squash(await p.locator(".ct-recorder").innerText()));
+    L.check(await until(async () => /0:0[1-9] of 3:00/.test(await p.getByRole("timer").innerText()), 3000), "the time runs", await p.getByRole("timer").innerText());
+    // send while recording
+    await send(); await sleep(150);
+    L.check(/Stop your recording first/.test(squash(await textOf(alert))) && L.B.path(p.url()).endsWith("/apply") && (await liveTracks(p)) === 1, "sending while recording asks to stop first, and keeps recording", short(await textOf(alert)));
+    L.check(await p.getByRole("radio", { name: "Upload a resume" }).isDisabled(), "the kind of resume can't change mid-recording", "it can");
+    if (!L.check(await stop(), "Stop ends the recording", "no Record again button")) return;
+    L.check((await liveTracks(p)) === 0, "the microphone is off after Stop", `${await liveTracks(p)} on`);
+    L.check(await p.evaluate(() => document.activeElement?.textContent === "Record again"), "after Stop, the keyboard is at Record again", await p.evaluate(() => document.activeElement?.tagName));
+    // play it
+    const first = await src("audio");
+    const played = await p.locator("main audio").evaluate(async (a) => { a.muted = true; await a.play(); await new Promise((r) => setTimeout(r, 500)); const t = a.currentTime; a.pause(); return { t, error: a.error?.message ?? null }; }).catch((e) => ({ error: e.message }));
+    L.check(played.t > 0 && !played.error, "the recording plays", JSON.stringify(played));
+    // record again
+    if (!L.check(await record("Record again"), "Record again starts", "it doesn't")) return;
+    await sleep(1200); await stop();
+    const second = await src("audio");
+    L.check(second && second !== first && (await gone(first)), "the new recording replaces the first, which is dropped", `${first} -> ${second}`);
+    // delete
+    await button(p, "Delete").click(); await sleep(150);
+    L.check((await p.locator("main audio").count()) === 0 && (await gone(second)) && (await button(p, "Record your voice").isVisible()), "Delete drops it and offers to record again", "still there");
+    L.check(await p.evaluate(() => document.activeElement !== document.body), "after Delete, the keyboard still has a place", "focus is lost");
+    // send with a voice resume
+    await record("Record your voice"); await sleep(1200); await stop();
+    const third = await src("audio");
+    await nothingKept("before sending");
+    await send();
+    const ok = await p.waitForURL((u) => L.B.path(u.href) === "/nurse/status", { timeout: 6000 }).then(() => true, () => false);
+    if (!L.check(ok, "an application with a voice resume sends with no file", short(await textOf(alert)))) return;
+    await ready(p);
+    L.check((await currentStep(p)) === "Received", "status Received", await currentStep(p));
+    L.check(noted > 0, "the resume name handed to the database can be read", "p_resume_name isn't in the built files");
+    const name = await p.evaluate(() => globalThis.__resumeName);
+    L.check(/^Voice resume, 0:0[1-4] \(not uploaded in this prototype\)$/.test(name ?? ""), "only the kind and length are saved as the resume name", `"${name}"`);
+    L.check((await liveTracks(p)) === 0 && (await gone(third)), "after sending, the microphone is off and the recording is gone", `${await liveTracks(p)} on`);
+    await nothingKept("after sending");
+
+    // video
+    if (!(await reachDetails("ed-rn"))) return;
+    await fillDetails(p, { name: "Reese L20video", resume: false });
+    await start("video");
+    if (!L.check(await record("Record a video"), "video recording starts", squash(await p.locator(".ct-recorder").innerText()))) return;
+    L.check((await liveTracks(p)) === 2, "video uses the camera and the microphone", await openedTracks(p));
+    L.check(await until(() => p.locator("main video[aria-label='Your camera']").evaluate((v) => v.videoWidth > 0 && v.muted), 3000), "the nurse sees the camera, muted", "no picture");
+    await sleep(1200); await stop();
+    L.check((await liveTracks(p)) === 0, "camera and microphone are off after Stop", `${await liveTracks(p)} on`);
+    const v = await p.locator("main video").evaluate(async (e) => { e.muted = true; await e.play(); await new Promise((r) => setTimeout(r, 400)); return { w: e.videoWidth, t: e.currentTime, url: e.src }; }).catch((e) => ({ error: e.message }));
+    L.check(v.w > 0 && v.t > 0, "the video plays", JSON.stringify(v));
+    await send();
+    L.check(await p.waitForURL((u) => L.B.path(u.href) === "/nurse/status", { timeout: 6000 }).then(() => true, () => false), "an application with a video resume sends with no file", short(await textOf(alert)));
+    await ready(p);
+    L.check(/^Video resume, 0:0[1-4] \(not uploaded in this prototype\)$/.test((await p.evaluate(() => globalThis.__resumeName)) ?? ""), "only the kind and length are saved for a video too", `"${await p.evaluate(() => globalThis.__resumeName)}"`);
+    L.check((await liveTracks(p)) === 0 && (await gone(v.url)), "after sending, the camera is off and the video is gone", `${await liveTracks(p)} on`);
+    await nothingKept("after sending a video");
+
+    // leaving mid-recording, within the site
+    if (!(await reachDetails())) return;
+    await start("video"); await record("Record a video");
+    await p.getByRole("link", { name: "← ICU Night RN" }).click();
+    await p.waitForURL((u) => L.B.path(u.href) === "/nurse/icu-night-rn"); await sleep(300);
+    L.check((await openedTracks(p)) === "audio,video" && (await liveTracks(p)) === 0, "leaving the page turns the camera and microphone off", `${await liveTracks(p)} of ${await openedTracks(p)} on`);
+    await nothingKept("after leaving");
+
+    // errors, each with a way on; the last one ends with the file upload
+    if (!(await reachDetails())) return;
+    await fillDetails(p, { name: "Reese L20block", resume: false });
+    for (const [kind, name, deny, re] of [
+      ["voice", "Record your voice", "NotAllowedError", /blocking the microphone\. Allow it/],
+      ["voice", "Record your voice", "NotFoundError", /couldn.t find a microphone/],
+      ["voice", "Record your voice", "NotReadableError", /couldn.t start the microphone/],
+      ["video", "Record a video", "NotAllowedError", /blocking the camera and microphone\. Allow it/],
+    ]) {
+      await start(kind); await p.evaluate((d) => { window.__denyMic = d; }, deny);
+      await button(p, name).click();
+      const e = p.locator(".ct-recorder").getByRole("alert");
+      L.check(await until(async () => re.test(squash(await e.innerText()))), `${kind}, ${deny}: a plain message`, short(await textOf(e)));
+      L.check((await button(p, name).isEnabled()) && (await p.getByRole("radio", { name: "Upload a resume" }).isEnabled()) && (await liveTracks(p)) === 0, `${kind}, ${deny}: try again or pick another way`, "stuck");
+    }
+    await p.evaluate(() => { window.__denyMic = false; });
+    L.check(await record("Record a video"), "allowing it afterwards works without a reload", "it doesn't"); await sleep(700); await stop();
+    await p.evaluate(() => { window.__denyMic = "NotAllowedError"; });
+    await button(p, "Record again").click(); await sleep(300);
+    L.check((await p.locator("main video").count()) === 1, "a blocked Record again keeps the recording there was", "it's gone");
+    await p.getByRole("radio", { name: "Upload a resume" }).check();
+    await fillDetails(p, { name: "Reese L20block" }); await send();
+    L.check(await p.waitForURL((u) => L.B.path(u.href) === "/nurse/status", { timeout: 6000 }).then(() => true, () => false), "after a blocked microphone, a file still sends", short(await textOf(alert)));
+    L.check((await p.evaluate(() => globalThis.__resumeName)) === "resume.pdf", "the file's name is what's saved then", `"${await p.evaluate(() => globalThis.__resumeName)}"`);
+    if (copy === "team copy") return; // the rest once is enough: same component
+
+    // a browser that can't record at all
+    await reachDetails();
+    await p.evaluate(() => { delete window.MediaRecorder; }); await start("voice"); await button(p, "Record your voice").click(); await sleep(100);
+    L.check(/can.t record voice/.test(await p.locator(".ct-recorder").innerText()) && (await p.getByRole("radio", { name: "Upload a resume" }).isEnabled()), "a browser that can't record says so, and leaves the upload", squash(await p.locator(".ct-recorder").innerText()));
+
+    // stops by itself at 3 minutes, on a page clock so nobody waits
+    const c = await L.nurse();
+    await c.clock.install();
+    await c.goto(L.N.url("/nurse/icu-night-rn/apply")); await ready(c);
+    await answerQuestions(c);
+    await c.getByRole("radio", { name: "Record your voice" }).check();
+    await button(c, "Record your voice").click();
+    await until(() => button(c, "Stop recording").isVisible(), 5000); await sleep(500);
+    await c.clock.fastForward(149_000);
+    L.check(await until(async () => /30 seconds left/.test(await c.locator(".ct-recorder [role=status]").innerText()), 3000), "it says when 30 seconds are left", `${await c.getByRole("timer").innerText().catch(() => "no timer")}`);
+    L.check((await liveTracks(c)) === 1, "still recording before 3 minutes", "stopped early");
+    await c.clock.fastForward(31_000);
+    L.check(await until(() => button(c, "Record again").isVisible(), 4000), "recording stops by itself at 3 minutes", await c.getByRole("timer").innerText().catch(() => "no timer"));
+    L.check(/3:00 long/.test(await c.locator(".ct-recorder").innerText()) && (await liveTracks(c)) === 0, "it's 3:00 long and the microphone is off", `${squash(await c.locator(".ct-recorder").innerText())}, ${await liveTracks(c)} on`);
+  });
+  L.check(!sent.length, "nothing leaves the browser", [...new Set(sent)].slice(0, 5).join(", "));
+});
+
+// L21 Interview prep
+await loop("L21", "Interview prep", async (L) => {
+  await allowRecording(L);
+  await L.ctx.addInitScript(watchMedia);
+  const p = await L.nurse();
+  await L.both(async () => {
+    await p.goto(L.B.url("/nurse")); await p.evaluate(() => localStorage.clear());
+    for (const r of ROLES) {
+      await L.go(p, `/nurse/${r.slug}`);
+      const steps = (await p.locator("main ol.ct-steps li").allInnerTexts()).map(squash);
+      await p.getByRole("link", { name: "Get ready for this interview" }).click();
+      await p.waitForURL((u) => L.B.path(u.href) === `/nurse/${r.slug}/prep`); await ready(p); await navCheck(L, p);
+      const tips = await section(p, /What will happen/).locator("ol > li").evaluateAll((lis) => lis.map((li) => [...li.querySelectorAll("p")].map((x) => x.textContent.trim())));
+      L.check(tips.map((t) => t[0]).join("|") === steps.join("|"), `${r.slug}: the same interview steps as the role page`, tips.map((t) => t[0]).join(" / "));
+      L.check(tips.every((t) => t.length === 2 && t[1].length > 20), `${r.slug}: a tip for each interview step`, `${tips.filter((t) => t.length === 2).length} of ${tips.length}`);
+      const seen = [];
+      for (let i = 1; i <= 5; i++) {
+        L.check(new RegExp(`Question ${i} of 5`, "i").test(await section(p, "Practice out loud").innerText()), `${r.slug}: question ${i} of 5`, "not shown");
+        const q = squash(await p.locator("main .ct-prompt h3").innerText()); seen.push(q);
+        const sum = p.locator("main details");
+        L.check(!(await sum.evaluate((d) => d.open)), `${r.slug}: question ${i} starts with its sample answer closed`, "open");
+        await sum.locator("summary").click();
+        L.check((await sum.locator("p").first().isVisible()) && /Made up/.test(await sum.innerText()), `${r.slug}: a sample answer, marked as made up`, squash(await sum.innerText()));
+        await button(p, i < 5 ? "Next question" : "Start again").click(); await sleep(100);
+        L.check(await p.evaluate(() => document.activeElement?.matches(".ct-prompt h3")), `${r.slug}: moving on puts the reader at the question`, await p.evaluate(() => document.activeElement?.tagName));
+        L.check(await onScreen(p, p.locator("main .ct-prompt h3")), `${r.slug}: the new question is on the screen`, "out of sight");
+      }
+      L.check(new Set(seen).size === 5 && squash(await p.locator("main .ct-prompt h3").innerText()) === seen[0], `${r.slug}: 5 different questions that go round`, `${new Set(seen).size}`);
+      L.check((await section(p, "Questions to ask them").locator("li").count()) >= 3, `${r.slug}: questions to ask`, "too few");
+    }
+    // a practice recording is dropped when moving on
+    await L.go(p, "/nurse/icu-night-rn/prep");
+    await button(p, "Record your voice").click(); await until(() => button(p, "Stop recording").isVisible(), 5000);
+    L.check(await button(p, "Next question").isDisabled(), "can't move on while recording", "it can");
+    await sleep(1100); await button(p, "Stop recording").click(); await until(() => button(p, "Record again").isVisible(), 5000);
+    const url = await p.locator("main audio").getAttribute("src");
+    L.check((await liveTracks(p)) === 0, "the microphone is off after Stop", "still on");
+    await button(p, "Next question").click(); await sleep(150);
+    L.check((await p.locator("main audio").count()) === 0 && (await recordingGone(p, url)), "the practice recording is dropped when moving on", "still there");
+    await button(p, "Previous question").click(); await sleep(150);
+    L.check((await p.locator("main audio").count()) === 0 && /Question 1 of 5/i.test(await mainText(p)), "and doesn't come back with the question", "it does");
+    await button(p, "Record your voice").click(); await until(() => button(p, "Stop recording").isVisible(), 5000);
+    await p.getByRole("link", { name: "← ICU Night RN" }).click(); await p.waitForURL(/icu-night-rn$/); await sleep(300);
+    L.check((await liveTracks(p)) === 0, "leaving mid-practice turns the microphone off", "still on");
+    // checklist, per role
+    await L.go(p, "/nurse/icu-night-rn/prep");
+    const box = (n) => p.locator('main input[type="checkbox"]').nth(n);
+    await box(0).check(); await box(2).check();
+    L.check(/2 of 6 done/.test(await mainText(p)), "the checklist counts the ticks", short(await section(p, "Your checklist").innerText()));
+    await p.reload(); await ready(p);
+    L.check((await box(0).isChecked()) && (await box(2).isChecked()) && !(await box(1).isChecked()), "ticks are there after a reload", "gone");
+    await L.go(p, "/nurse/ed-rn/prep");
+    L.check((await p.locator("main input:checked").count()) === 0, "ticks are kept per role", "the ED guide is ticked too");
+    for (let n = 0; n < 6; n++) await box(n).check();
+    L.check(/All done/.test(await mainText(p)), "all ticked says so", short(await section(p, "Your checklist").innerText()));
+    // ways back: the role, and once applied the application
+    await p.getByRole("link", { name: "Back to the role" }).click(); await p.waitForURL(/ed-rn$/);
+    L.check(L.B.path(p.url()) === "/nurse/ed-rn", "Back to the role", L.at(p.url()));
+    if (!(await applyAs(L, p, "icu-night-rn", "Tatum L21prep"))) return;
+    await p.getByRole("link", { name: "Open your prep guide" }).click(); await p.waitForURL(/icu-night-rn\/prep$/); await ready(p); await navCheck(L, p);
+    L.check((await box(0).isChecked()) && (await box(2).isChecked()), "the status page opens the same guide, ticks kept", "ticks gone");
+    L.check((await p.getByRole("link", { name: "← ICU Night RN" }).count()) === 1, "still a way back to the role", "none");
+    await p.getByRole("link", { name: "Back to your application" }).click(); await p.waitForURL(/status$/); await ready(p);
+    L.check((await currentStep(p)) === "Received", "and to the application", await currentStep(p));
+  });
+});
+
+// L22 Commitment form
+await loop("L22", "Commitment form", async (L) => {
+  const p = await L.nurse();
+  await L.both(async (copy) => {
+    for (const r of ROLES) {
+      await L.go(p, `/nurse/${r.slug}`);
+      const pay = squash(await p.locator('[aria-label="Pay"]').innerText()).match(/\$\d+ to \$\d+ an hour/)?.[0];
+      const shift = squash(await p.locator("main .ct-facts, main").first().innerText()).match(/(Nights, 7 PM|Rotating days)[^.]*\./)?.[0];
+      await L.go(p, `/nurse/${r.slug}/apply`);
+      const asked = [];
+      if (!L.check(await answerFit(p, (q) => { asked.push(q); return /license/i.test(q) ? "Yes" : asked.length % 2 ? "Yes" : "No"; }), `${r.slug}: the commitment step follows the questions`, `at "${await h1(p)}"`)) continue;
+      L.check(await onScreen(p, p.locator("main h1")), `${r.slug}: it opens at its heading`, "scrolled past");
+      L.check(squash(await termCard(p, "Pay").innerText()).includes(pay), `${r.slug}: pay as on the role page`, squash(await termCard(p, "Pay").innerText()));
+      L.check(/Riverbend, IN/.test(await termCard(p, "Location").innerText()), `${r.slug}: location`, squash(await termCard(p, "Location").innerText()));
+      L.check(squash(await termCard(p, "Schedule").innerText()).includes(shift), `${r.slug}: schedule as on the role page (${shift})`, squash(await termCard(p, "Schedule").innerText()));
+      const must = (await termCard(p, "What they ask for").locator("li").allInnerTexts()).map(squash);
+      L.check(must.join("|") === asked.map((q, i) => `${q} You said ${i % 2 ? "no" : "yes"}.`).join("|"), `${r.slug}: must-haves with the nurse's answers`, must.join(" / "));
+      const promise = p.locator("main .ct-callout").filter({ hasText: "promises you" });
+      L.check((await promise.locator("li").count()) >= 3 && /Sample wording/.test(await promise.innerText()), `${r.slug}: what the hospital promises, marked as sample wording`, squash(await textOf(promise)));
+      L.check(/isn.t a contract/.test(await mainText(p)), `${r.slug}: says it isn't a contract`, "it doesn't");
+      L.check((await p.getByRole("link", { name: "See other roles" }).count()) === 1, `${r.slug}: a way out to the other roles`, "none");
+      // back and on again
+      await button(p, "Back").click(); await sleep(100);
+      L.check((await h1(p)) === asked.at(-1), `${r.slug}: Back returns to the last question`, await h1(p));
+      await answerFit(p, (q) => (/license/i.test(q) ? "Yes" : "Yes"));
+      L.check(await commit(p), `${r.slug}: one tap goes on to the details`, await h1(p));
+      await button(p, "Back").click(); await sleep(100);
+      L.check((await h1(p)) === COMMIT, `${r.slug}: Back from the details returns to it`, await h1(p));
+    }
+    // yes to all, sent
+    const plain = `Sky L22yes${copy === "team copy" ? "t" : "n"}`, talk = `Sky L22talk${copy === "team copy" ? "t" : "n"}`;
+    if (!(await applyAs(L, p, "med-surg-night-rn", plain))) return;
+    if (!(await applyAs(L, p, "icu-night-rn", talk, { talkAbout: ["Schedule"] }))) return;
+    // the tick stays when going back
+    await L.go(p, "/nurse/ed-rn/apply"); await answerQuestions(p, undefined, ["Pay", "Schedule"]);
+    await button(p, "Back").click(); await sleep(100);
+    L.check((await termCard(p, "Pay").getByRole("checkbox").isChecked()) && (await termCard(p, "Schedule").getByRole("checkbox").isChecked()) && !(await termCard(p, "Location").getByRole("checkbox").isChecked()), "what the nurse wants to talk about is kept on Back", "gone");
+    L.check(/doesn.t stop your application/.test(await mainText(p)), "it says that talking about it doesn't stop the application", "it doesn't");
+    const rp = await L.rec();
+    await L.go(rp, "/recruiter/applicants", L.T);
+    const fit = async (n) => squash(await applicantRow(rp, n).locator("td").nth(2).innerText({ timeout: 4000 }).catch(() => "(row not found)"));
+    L.check(/Wants to talk about: schedule/i.test(await fit(talk)), "the recruiter's list shows what the nurse wants to talk about", await fit(talk));
+    L.check((await fit(plain)) === "Passed", "yes to all shows as Passed", await fit(plain));
+    L.check((await applicantRow(rp, talk).getByRole("button", { name: "Interview", exact: true }).isEnabled()), "the recruiter can still move that nurse on", "can't");
+    await rp.close();
+  });
+});
+
+// L23 Day-in-the-life video
+await loop("L23", "Day-in-the-life video", async (L) => {
+  const rp = await L.rec(), np = await L.nurse();
+  await np.clock.install(); // scenes last 6 seconds each
+  const box = rp.locator("main section").filter({ has: rp.getByRole("heading", { name: "Day-in-the-life videos" }) });
+  const row = (title) => box.locator("li.ct-videorow").filter({ hasText: title });
+  const states = async () => { const o = {}; for (const r of ROLES) o[r.slug] = /On the role page/.test(await row(r.title).innerText()); return o; };
+  const video = np.locator("main section").filter({ has: np.getByRole("heading", { name: "Watch a shift in 3 minutes" }) });
+  const pagesMatch = async (want, when) => {
+    for (const base of [L.T, L.N]) for (const r of ROLES) {
+      await L.go(np, `/nurse/${r.slug}`, base);
+      const n = await video.count();
+      L.check((n === 1) === want[r.slug], `${when}: ${L.at(np.url())} ${want[r.slug] ? "shows" : "doesn't show"} the video`, n ? "it does" : "it doesn't");
+      if (n) L.check(/Sample, no real footage yet/.test(await video.innerText()), `${L.at(np.url())}: the video is marked as a sample`, "it isn't");
+    }
+  };
+  await L.go(rp, "/recruiter/review");
+  await until(async () => (await states())["icu-night-rn"]);
+  const start = { "icu-night-rn": true, "ed-rn": true, "med-surg-night-rn": false };
+  L.check(JSON.stringify(await states()) === JSON.stringify(start), "ICU and ED have the video at first", JSON.stringify(await states()));
+  L.check(/Samples, no real footage yet/.test(await box.innerText()), "the recruiter sees they're samples", "not marked");
+  await pagesMatch(start, "at first");
+  await rp.bringToFront();
+  await row("ICU Night RN").getByRole("button", { name: /^Take off/ }).click(); await sleep(100);
+  L.check(/taken off the ICU Night RN page/.test(await box.getByRole("status").innerText()), "taking it off is confirmed", await box.getByRole("status").innerText());
+  await row("Med-Surg Night RN").getByRole("button", { name: /^Add sample video/ }).click(); await sleep(100);
+  L.check(/added to the Med-Surg Night RN page/.test(await box.getByRole("status").innerText()), "adding it is confirmed", await box.getByRole("status").innerText());
+  const scenes = row("Med-Surg Night RN").getByRole("button", { name: /scenes/ });
+  await scenes.click(); await sleep(100);
+  L.check((await scenes.getAttribute("aria-expanded")) === "true" && (await row("Med-Surg Night RN").locator("ol.ct-scenes li").count()) === 6, "the scenes open for the recruiter", `${await row("Med-Surg Night RN").locator("ol.ct-scenes li").count()} scenes`);
+  await scenes.click(); await sleep(100);
+  L.check((await box.locator("ol.ct-scenes").count()) === 0, "and close", "still open");
+  const changed = { "icu-night-rn": false, "ed-rn": true, "med-surg-night-rn": true };
+  await pagesMatch(changed, "after the change");
+  await rp.reload(); await ready(rp); await until(async () => (await states())["med-surg-night-rn"]);
+  L.check(JSON.stringify(await states()) === JSON.stringify(changed), "the change is kept after a reload", JSON.stringify(await states()));
+  // play, pause, pick a scene, run to the end
+  await np.bringToFront();
+  await L.go(np, "/nurse/med-surg-night-rn");
+  const at = async () => Number((await video.innerText()).match(/Scene (\d) of 6/)?.[1]);
+  const play = video.locator(".ct-row button");
+  L.check((await at()) === 1, "it starts at scene 1", `${await at()}`);
+  await play.click(); await np.clock.fastForward(6100); await sleep(100);
+  L.check((await at()) === 2, "Play goes on to the next scene", `${await at()}`);
+  await play.click(); await np.clock.fastForward(20000); await sleep(100);
+  L.check((await at()) === 2 && (await play.innerText()) === "Play", "Pause stays on the scene", `${await at()}, "${await play.innerText()}"`);
+  await video.locator("ol.ct-scenes button").nth(4).click(); await sleep(100);
+  const now = squash(await video.locator(".ct-screen").innerText());
+  L.check((await at()) === 5 && /Your break/.test(now) && (await video.locator("ol.ct-scenes button").nth(4).getAttribute("aria-current")) === "true", "picking a scene shows it", now);
+  await play.click(); for (let i = 0; i < 3; i++) { await np.clock.fastForward(6100); await sleep(100); }
+  L.check((await at()) === 6 && (await play.innerText()) === "Play again", "it stops at the last scene and offers to play again", `${await at()}, "${await play.innerText()}"`);
+  await play.click(); await sleep(100);
+  L.check((await at()) === 1 && (await play.innerText()) === "Pause", "Play again starts over", `${await at()}`);
+  // Reset puts ICU and ED back on
+  await rp.bringToFront();
+  if (!(await approveReview(L, rp))) return;
+  await rp.getByRole("button", { name: "Reset this demo" }).click();
+  L.check(await until(async () => JSON.stringify(await states()) === JSON.stringify(start), 3000), "Reset puts ICU and ED back on, without a reload", JSON.stringify(await states()));
+  await pagesMatch(start, "after Reset");
+});
+
+// L24 Assigned prep guide
+await loop("L24", "Assigned prep guide", async (L) => {
+  const np = await L.nurse(), rp = await L.rec();
+  const GUIDES = { // label in the recruiter's list -> page it opens
+    "How we interview for this role": (s) => `/nurse/${s}/prep`, "Your first nursing interview": () => "/nurse/guides/new-grad",
+    "Caring for people at the end of life": () => "/nurse/guides/end-of-life", "Joining an interview on Teams": () => "/nurse/toolkit/teams",
+  };
+  const SAMPLES = { "icu-night-rn": "Caring for people at the end of life", "ed-rn": "Joining an interview on Teams", "med-surg-night-rn": "Your first nursing interview" };
+  const card = np.locator("main section").filter({ has: np.getByRole("heading", { name: "Your recruiter sent you a short guide" }) });
+  for (const base of [L.T, L.N]) {
+    L.B = base;
+    for (const r of ROLES) {
+      const name = `Uma L24${r.slug.slice(0, 3)}${base === L.N ? "n" : "t"}`;
+      await np.bringToFront();
+      if (!(await applyAs(L, np, r.slug, name))) continue;
+      L.check((await card.count()) === 1 && (await card.getByRole("link").innerText()) === SAMPLES[r.slug] && (await card.getByText("Sample", { exact: true }).count()) === 1, `${r.slug}: a new application starts with a guide marked as a sample`, short(await textOf(card)));
+      await rp.bringToFront(); await L.go(rp, "/recruiter/applicants", L.T);
+      const cell = applicantRow(rp, name).locator("td").nth(5), pick = cell.locator("select");
+      L.check(/Not read yet · sample pick/.test(await cell.innerText()), `${r.slug}: the recruiter sees it's the sample's pick, unread`, squash(await cell.innerText()));
+      const opts = (await pick.locator("option").allInnerTexts()).join("|");
+      L.check(opts === ["None", ...Object.keys(GUIDES)].join("|"), "the recruiter can pick any guide or None", opts);
+      if (r.slug !== "icu-night-rn") continue; // the rest once per copy
+      const other = await rowStatus(rp, name);
+      for (const [label, path] of Object.entries(GUIDES)) {
+        await rp.bringToFront();
+        await pick.selectOption({ label }); await sleep(150);
+        L.check(new RegExp(`"${label}" sent to Uma`).test(await rp.locator(".ct-toast").innerText()), `${label}: the recruiter sees it was sent`, await rp.locator(".ct-toast").innerText());
+        L.check(/Not read yet$/.test(squash(await cell.innerText())), `${label}: no longer the sample's pick`, squash(await cell.innerText()));
+        await np.bringToFront(); await L.go(np, "/nurse/status");
+        L.check((await card.getByRole("link").innerText()) === label && (await card.getByText("Sample", { exact: true }).count()) === 0 && !(await card.getByRole("checkbox").isChecked()), `${label}: the nurse sees what the recruiter picked, unread and not marked as a sample`, short(await textOf(card)));
+        await card.getByRole("link").click();
+        const ok = await np.waitForURL((u) => L.B.path(u.href) === path(r.slug), { timeout: 5000 }).then(() => true, () => false);
+        await ready(np); await navCheck(L, np);
+        L.check(ok && (await np.locator("main li").count()) >= 3 && !/couldn.t find that page/i.test(await mainText(np)), `${label}: opens`, L.at(np.url()));
+        await np.goBack(); await ready(np);
+      }
+      await card.getByLabel("I've read it").check();
+      await np.reload(); await ready(np);
+      L.check(await card.getByLabel("I've read it").isChecked(), "the nurse's tick stays after a reload", "gone");
+      await rp.bringToFront(); await rp.reload(); await ready(rp);
+      L.check(/ Read$/.test(squash(await cell.innerText())), "the recruiter sees Read", squash(await cell.innerText()));
+      await pick.selectOption(""); await sleep(150);
+      L.check(/taken back from Uma/.test(await rp.locator(".ct-toast").innerText()) && !/Read|Not read/.test(await cell.innerText()), "None takes it back", squash(await cell.innerText()));
+      await np.bringToFront(); await L.go(np, "/nurse/status");
+      L.check((await card.count()) === 0 && (await currentStep(np)) === "Received", "None removes it from the nurse's page", short(await textOf(card)));
+      await rp.bringToFront(); await pick.selectOption({ label: "Joining an interview on Teams" }); await sleep(150);
+      await np.bringToFront(); await L.go(np, "/nurse/status");
+      L.check((await card.getByRole("link").innerText().catch(() => "")) === "Joining an interview on Teams" && !(await card.getByRole("checkbox").isChecked()), "another guide can be sent after that, unread", short(await textOf(card)));
+      L.check((await rowStatus(rp, name)) === other, "sending guides doesn't change the status", await rowStatus(rp, name));
+    }
+  }
+  L.B = L.T;
+  // the sample applicants start with none, and a decided application takes none
+  await rp.bringToFront(); await L.go(rp, "/recruiter/applicants");
+  for (const n of SAMPLE_NAMES) L.check((await applicantRow(rp, n).locator("select").inputValue()) === "", `${n} starts with None`, await applicantRow(rp, n).locator("select").inputValue());
+  const done = applicantRow(rp, "Ana Torres");
+  await done.getByRole("button", { name: "Hired", exact: true }).click(); await waitRowStatus(rp, "Ana Torres", "Hired");
+  L.check(await done.locator("select").isDisabled(), "no guide for someone already hired", "can still be sent");
+});
+
+// L25 Samples
+await loop("L25", "Samples", async (L) => {
+  const p = await L.nurse();
+  await L.both(async () => {
+    await p.goto(L.B.url("/nurse")); await p.evaluate(() => localStorage.clear());
+    await L.go(p, "/nurse/status");
+    L.check((await h1(p)) === "No application yet", "the status page is empty at first", await h1(p));
+    await p.getByRole("link", { name: "See a sample application" }).click();
+    await p.waitForURL((u) => L.B.path(u.href) === "/nurse/sample"); await ready(p); await navCheck(L, p);
+    const t = await mainText(p);
+    L.check(/Sample application/.test(t) && /made-up nurse, Jamie Rivera/i.test(t), "marked as a sample with a made-up nurse", short(t));
+    L.check((await currentStep(p)) === "Interview" && /invited to interview/i.test(await statusCallout(p)), "filled in, at the interview step", await currentStep(p));
+    await p.getByLabel("I've read it").check();
+    const guide = p.locator("main section").filter({ hasText: "sent you a short guide" });
+    await guide.getByRole("link").click(); await p.waitForURL(/\/nurse\/guides\/end-of-life$/); await ready(p); await navCheck(L, p);
+    L.check(/Sample guide/.test(await mainText(p)), "its guide opens, marked as a sample", short(await mainText(p)));
+    // the way back mustn't promise an application the visitor doesn't have
+    const back = p.locator("main .ct-headblock a").first(), says = squash(await back.innerText());
+    await back.click(); await p.waitForURL((u) => !/guides/.test(u.href)); await ready(p);
+    L.check((await h1(p)) !== "No application yet", "the guide's way back leads somewhere filled in", `"${says}" opens "${await h1(p)}"`);
+    await L.go(p, "/nurse/sample");
+    await p.getByRole("link", { name: "Open your prep guide" }).click(); await p.waitForURL(/icu-night-rn\/prep$/); await ready(p); await navCheck(L, p);
+    L.check((await h1(p)) === "Get ready for your interview" && (await p.getByRole("link", { name: "Back to the role" }).count()) === 1, "its prep opens, with a way back", await h1(p));
+    await L.go(p, "/nurse");
+    await p.getByRole("link", { name: /with a sample application/ }).click(); await p.waitForURL(/sample$/); await ready(p);
+    // nothing left behind
+    for (const path of ["/nurse", "/nurse/icu-night-rn", "/nurse/sample"]) {
+      await L.go(p, path);
+      L.check((await p.locator("header, footer").getByRole("link", { name: /Your application/ }).count()) === 0, `${path}: no "Your application" link from the sample`, "there is one");
+    }
+    const k = (await kept(p)).local;
+    L.check(!/Jamie|"sample":true/.test(JSON.stringify(k)), "nothing of the sample is stored", short(JSON.stringify(k)));
+    await L.go(p, "/nurse/status");
+    L.check((await h1(p)) === "No application yet", "the status page is still empty", await h1(p));
+    const rp = await L.rec();
+    await L.go(rp, "/recruiter/applicants", L.T);
+    L.check((await rp.locator("tbody tr").count()) === SAMPLE_NAMES.length && !/Jamie/.test(await mainText(rp)), "no recruiter row from the sample", `${await rp.locator("tbody tr").count()} rows`);
+    await rp.close();
+  });
+});
+
 
 // =====================================================================
 // X1 every link on every page resolves (crawl from /, with an application sent so the status links show)
@@ -1120,7 +2018,7 @@ await loop("X1", "All links resolve", async (L) => {
     }
   }
   L.check(!bad.length, "every link answers 200 under the base path", [...new Set(bad)].join("; "));
-  L.check(seen.size >= 14, "crawl reaches every page", `${seen.size} pages: ${[...seen].join(", ")}`);
+  L.check(seen.size >= ALL_PAGES.length, "crawl reaches every page", `${seen.size} pages: ${[...seen].join(", ")}`);
   for (const p of ALL_PAGES) L.check(seen.has(p), `${p} reachable by links from /`, "not linked from anywhere");
 });
 
@@ -1141,6 +2039,11 @@ await loop("X3", "No sideways scroll at 390px", async (L) => {
     const w = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
     L.check(w.sw <= w.cw + 1, `${path} fits 390px`, `page is ${w.sw}px wide`);
   }
+  // and in every state a person can reach
+  await tour(L, NURSE_VP, async (q, label) => {
+    const w = await q.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+    L.check(w.sw <= w.cw + 1, `${label} fits 390px`, `page is ${w.sw}px wide`);
+  });
 }, { info: true });
 
 // X4 attribution should not stick to a later visit that came without a tracked link (beyond the spec: INFO)

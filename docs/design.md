@@ -111,6 +111,8 @@ CareTalent admin (login + 2FA) /admin
 
 Switched off in the MVP: `/feeds/{hospital}.xml`, the pixel slot and the spend CSV import. Their routes exist behind feature flags (`plan.md` §2).
 
+**Nurse pages added to the prototype on Dec 30, 2026** (`nurse-features.md`): `/nurse/match` and `/nurse/talk` (roles from your skills), `/nurse/toolkit/{skill}` (career toolkit), `/nurse/{role}/prep` (interview prep), `/nurse/guides/{guide}` (guides a recruiter can send) and `/nurse/sample` (a sample application). Anything made up for the prototype carries a "Sample" chip, and anything not validated carries "Idea we're testing".
+
 **The prototype is published as two sites** (`scripts/build-site.sh`). Nurses get the main address: role pages, apply and status, with no link to the recruiter side and no recruiter pages in the build. The team's copy, with the start page, both views and `/v1`, is under `/team`. Nurse pages look the same in both and never link to the recruiter view.
 
 ## 5. User journeys

@@ -110,8 +110,8 @@
 .ct-field input, .ct-field select, .ct-field textarea { font: 400 16px var(--f-sans); color: var(--ct-ink); background: var(--ct-surface); border: 1px solid var(--ct-slate); border-radius: var(--ct-r); padding: 8px 16px; min-height: 48px; width: 100%; }
 .ct-main ::placeholder { color: var(--ct-slate); opacity: 1; }
 .ct-field input[type="file"] { padding: 8px; }
-.ct-check { display: flex; gap: 8px; align-items: flex-start; font-size: 16px; }
-.ct-check input { width: 20px; height: 20px; margin-top: 2px; }
+.ct-check { display: flex; gap: 8px; align-items: flex-start; font-size: 16px; line-height: 24px; min-height: 44px; padding: 10px 0; }
+.ct-check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
 .ct-callout { border-radius: var(--ct-r); padding: 16px; display: grid; gap: 8px; }
 .ct-callout ul { margin: 0; padding-left: 24px; }
 .ct-danger { background: var(--ct-danger-bg); color: var(--ct-danger); }
@@ -125,9 +125,58 @@
 .ct-dot { display: none; }
 .ct-empty { display: grid; gap: 16px; justify-items: start; }
 
+/* skills, toolkit, recorder and interview prep */
+.ct-main h1:focus, .ct-main h3:focus, .ct-main [role="alert"]:focus { outline: none; box-shadow: none; } /* focused by script, to move the reader there */
+.ct-main h3.ct-first { margin-top: 0; }
+.ct-main h3.ct-strong { font-size: 20px; line-height: 28px; }
+.ct-headblock { display: grid; gap: 8px; justify-items: start; }
+.ct-main .ct-headblock .ct-lead { margin-top: 0 !important; }
+.ct-table select { min-width: 220px; }
+.ct-block { display: block; }
+.ct-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ct-gap { gap: 16px; }
+.ct-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.ct-fieldset legend { font-size: 16px; line-height: 24px; font-weight: 600; padding: 0; margin-bottom: 8px; }
+.ct-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px; }
+.ct-picks-1 { grid-template-columns: minmax(0, 1fr); }
+.ct-pick { display: flex; gap: 8px; align-items: center; min-height: 48px; padding: 8px 16px; background: var(--ct-surface); border: 1px solid var(--ct-border); border-radius: var(--ct-r); font-size: 16px; line-height: 24px; cursor: pointer; }
+.ct-pick:hover, .ct-pick:has(input:checked) { border-color: var(--ct-primary); }
+.ct-pick:has(input:checked) { background: var(--ct-teal-pale); }
+.ct-pick:has(input:disabled) { cursor: not-allowed; }
+.ct-pick input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ct-primary); }
+.ct-bullets { margin: 0; padding-left: 24px; display: grid; gap: 4px; }
+.ct-skilllist { margin: 0; padding-left: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 4px 32px; }
+.ct-has li::marker, .ct-hasit::marker { content: "✓  "; color: var(--ct-success); }
+.ct-prepsteps { margin: 0; padding-left: 24px; display: grid; gap: 16px; }
+.ct-prompt { display: grid; gap: 8px; background: var(--ct-teal-pale); border-radius: var(--ct-r); padding: 16px; }
+.ct-dl { margin: 0; display: grid; gap: 4px; }
+.ct-dl dt { font-weight: 600; }
+.ct-dl dd { margin: 0 0 8px; }
+.ct-recorder { display: grid; gap: 16px; justify-items: start; }
+.ct-recorder .ct-prompt { width: 100%; }
+.ct-rec { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.ct-recdot { width: 12px; height: 12px; border-radius: 50%; background: var(--ct-danger); }
+@media (prefers-reduced-motion: no-preference) { .ct-recdot { animation: ct-pulse 1.5s ease-in-out infinite; } @keyframes ct-pulse { 50% { opacity: .3; } } }
+.ct-pale { background: var(--ct-teal-pale); }
+.ct-gapbelow { margin-bottom: 8px !important; }
+.ct-details summary { min-height: 44px; display: flex; align-items: center; color: var(--ct-primary); font-weight: 500; text-decoration: underline; cursor: pointer; }
+.ct-details p { margin-bottom: 8px; }
+.ct-screen { display: grid; gap: 16px; align-content: center; justify-items: center; text-align: center; background: var(--ct-ink); color: #fff; border-radius: var(--ct-r); padding: 24px; min-height: 280px; }
+.ct-screen-time { font-size: 28px; line-height: 34px; font-weight: 600; }
+.ct-scenes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.ct-scenes button { appearance: none; width: 100%; min-height: 44px; padding: 8px 16px; text-align: left; font: 400 14px var(--f-sans); color: var(--ct-ink); background: var(--ct-surface); border: 1px solid var(--ct-border); border-radius: var(--ct-r); cursor: pointer; }
+.ct-scenes button[aria-current] { border-color: var(--ct-primary); background: var(--ct-teal-pale); }
+.ct-videorow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; border-top: 1px solid var(--ct-border); padding-top: 8px; }
+.ct-videoopen { flex-basis: 100%; }
+.ct-onblue { background: #fff; }
+.ct-flush { padding: 0; }
+.ct-video { width: 100%; max-width: 480px; aspect-ratio: 4 / 3; object-fit: cover; background: var(--ct-ink); border-radius: var(--ct-r); }
+.ct-audio { width: 100%; max-width: 480px; }
+.ct-errtext { color: var(--ct-danger); }
+
 /* recruiter */
 .ct-head { display: grid; gap: 8px; }
-.ct-tablewrap { overflow-x: auto; }
+.ct-tablewrap { overflow-x: auto; position: relative; }
 .ct-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ct-table th, .ct-table td { padding: 8px; border-bottom: 1px solid var(--ct-border); text-align: right; white-space: nowrap; }
 .ct-table th { color: var(--ct-slate); font-size: 14px; }
