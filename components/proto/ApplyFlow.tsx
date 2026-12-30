@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { BOARDS, Board, load, roleBySlug, save } from "@/lib/demo";
-import { RESUME_PROMPTS, RESUME_SECONDS, clock } from "@/lib/nurse";
+import { BOARDS, Board, HOSPITAL, load, roleBySlug, save, sendGuide } from "@/lib/demo";
+import { HOSPITAL_PROMISES, RESUME_PROMPTS, RESUME_SECONDS, SAMPLE_GUIDE, clock, jobTerms } from "@/lib/nurse";
 import { apply } from "@/lib/protoDb";
 import Recorder, { Take } from "./Recorder";
+import SampleVoice from "./SampleVoice";
 
 type Answers = Record<string, "yes" | "no" | undefined>;
 type ResumeKind = "file" | "voice" | "video";
@@ -19,8 +20,9 @@ const RESUME_KINDS: { id: ResumeKind; label: string; hint: string }[] = [
 export default function ApplyFlow({ slug }: { slug: string }) {
   const r = roleBySlug(slug);
   const router = useRouter();
-  const [step, setStep] = useState(0); // 0..fit.length-1 = questions, fit.length = details
+  const [step, setStep] = useState(0); // 0..fit.length-1 = questions, fit.length = the commitment form, fit.length+1 = details
   const [answers, setAnswers] = useState<Answers>({});
+  const [discuss, setDiscuss] = useState<string[]>([]); // parts of the job the nurse wants to talk about first
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -40,7 +42,7 @@ export default function ApplyFlow({ slug }: { slug: string }) {
   const [errors, setErrors] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
 
-  const total = r.fit.length + 1;
+  const total = r.fit.length + 2;
   const q = r.fit[step];
   const blocked = answers.license === "no";
 
@@ -68,9 +70,11 @@ export default function ApplyFlow({ slug }: { slug: string }) {
     const take = resume === "file" ? null : takes[resume];
     // Only this description is saved. The recording itself is never sent anywhere.
     const resumeName = take ? `${take.video ? "Video" : "Voice"} resume, ${clock(take.seconds)} (not uploaded in this prototype)` : file;
+    if (discuss.length) flags.push("Wants to talk about: " + discuss.join(", "));
     try {
       const id = await apply({ name: name.trim(), email: email.trim(), phone, license, resumeName, role: r.slug, source, flags });
       save({ mineId: id, mineSource: source, arrivedFrom: null });
+      sendGuide(id, { guide: SAMPLE_GUIDE[r.slug], read: false, sample: true });
       router.push("/nurse/status");
     } catch {
       setSending(false);
@@ -105,6 +109,33 @@ export default function ApplyFlow({ slug }: { slug: string }) {
             </>
           )}
           {step > 0 && <button type="button" className="ct-link" onClick={() => setStep(step - 1)}>Back</button>}
+        </section>
+      ) : step === r.fit.length ? (
+        <section>
+          <h1 className="ct-q">Does this job work for you?</h1>
+          <p className="ct-muted">Both sides say yes to the basics first, so nobody is surprised later. It isn&apos;t a contract, and you can change your mind.</p>
+          <div className="ct-form">
+            {jobTerms(r).map((t) => (
+              <div key={t.id} className="ct-card ct-stack">
+                <div><h2 className="ct-label">{t.label}</h2><p>{t.text}</p></div>
+                <label className="ct-check"><input type="checkbox" checked={discuss.includes(t.id)} onChange={() => setDiscuss(discuss.includes(t.id) ? discuss.filter((x) => x !== t.id) : [...discuss, t.id])} /> I&apos;d like to talk about this</label>
+              </div>
+            ))}
+            <div className="ct-card">
+              <h2 className="ct-label">What they ask for</h2>
+              <ul className="ct-bullets">{r.fit.map((f) => <li key={f.id}>{f.text} <b>You said {answers[f.id]}.</b></li>)}</ul>
+            </div>
+            <div className="ct-callout ct-pale">
+              <p><b>What {HOSPITAL.name} promises you</b></p>
+              <ul>{HOSPITAL_PROMISES.map((p) => <li key={p}>{p}</li>)}</ul>
+              <p className="ct-small">Sample wording for this prototype.</p>
+            </div>
+          </div>
+          <div className="ct-row">
+            <button type="button" className="ct-btn" onClick={() => setStep(step + 1)}>{discuss.length ? "Continue, and talk about it first" : "Yes, this works for me"}</button>
+            <button type="button" className="ct-link" onClick={() => setStep(step - 1)}>Back</button>
+          </div>
+          <p className="ct-small ct-muted">{discuss.length ? "The recruiter sees what you'd like to talk about. It doesn't stop your application." : "Not for you? "}{!discuss.length && <Link href="/nurse">See other roles</Link>}</p>
         </section>
       ) : (
         <form onSubmit={submit} noValidate>
@@ -143,6 +174,7 @@ export default function ApplyFlow({ slug }: { slug: string }) {
                   <p className="ct-muted ct-small">We&apos;ll show these one at a time while you record. Skip any you like.</p>
                 </div>
                 {!recording && <ol className="ct-steps">{RESUME_PROMPTS.map((p) => <li key={p}>{p}</li>)}</ol>}
+                {!recording && !takes[resume] && <SampleVoice />}
                 <Recorder key={resume} kind={resume} max={RESUME_SECONDS} prompts={RESUME_PROMPTS} noun={`${resume} resume`} take={takes[resume]} onBusy={setRecording}
                   onChange={(t) => { const old = takes[resume]; if (old) URL.revokeObjectURL(old.url); setTakes({ ...takes, [resume]: t }); }} />
                 <p className="ct-small ct-muted">In this prototype your recording stays in this browser tab. It isn&apos;t uploaded, the hospital can&apos;t play it, and it&apos;s gone once you send or close the page.</p>
