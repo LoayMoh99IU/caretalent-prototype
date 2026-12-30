@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { NurseShell } from "@/components/proto/Shell";
 import { ROLES } from "@/lib/demo";
 import { GUIDES, PATHS, ROLE_MATCH, guideFor } from "@/lib/nurse";
@@ -6,10 +7,10 @@ import { GUIDES, PATHS, ROLE_MATCH, guideFor } from "@/lib/nurse";
 export function generateStaticParams() {
   return GUIDES.map((g) => ({ skill: g.skill }));
 }
-export const dynamicParams = false;
 
 export default function GuidePage({ params }: { params: { skill: string } }) {
-  const g = guideFor(params.skill)!;
+  const g = guideFor(params.skill);
+  if (!g) notFound();
   const roles = ROLES.filter((r) => ROLE_MATCH[r.slug].skills.includes(g.skill));
   const paths = PATHS.filter((p) => p.skills.includes(g.skill));
   return (

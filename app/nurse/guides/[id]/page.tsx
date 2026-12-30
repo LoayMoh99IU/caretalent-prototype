@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import BackToApplication from "@/components/proto/BackToApplication";
 import { NurseShell } from "@/components/proto/Shell";
 import { SENT_PAGES } from "@/lib/nurse";
@@ -6,11 +7,11 @@ import { SENT_PAGES } from "@/lib/nurse";
 export function generateStaticParams() {
   return SENT_PAGES.map((g) => ({ id: g.id }));
 }
-export const dynamicParams = false;
 
 // A short guide a recruiter can send one applicant before the interview.
 export default function SentGuidePage({ params }: { params: { id: string } }) {
-  const g = SENT_PAGES.find((x) => x.id === params.id)!;
+  const g = SENT_PAGES.find((x) => x.id === params.id);
+  if (!g) notFound();
   return (
     <NurseShell>
       <article className="ct-role">
