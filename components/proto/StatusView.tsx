@@ -68,17 +68,10 @@ export default function StatusView() {
       </ol>
       <section className="ct-card ct-section">
         <h2>Interview prep for {r.title}</h2>
-        <p className="ct-muted ct-small">Written from the hospital&apos;s own interview steps and checked by a person before it&apos;s shown.</p>
         <h3>What to expect</h3>
         <ol className="ct-steps">{r.interview.map((s) => <li key={s}>{s}</li>)}</ol>
-        <h3>Practice questions</h3>
-        <ul>
-          <li>Tell us about a patient whose condition changed quickly on your shift. What did you notice first, and what did you do?</li>
-          <li>How do you prioritize when two patients need you at the same time?</li>
-          <li>What do you need from a charge nurse on a hard night?</li>
-        </ul>
-        <h3>What to bring</h3>
-        <p>Your license number, BLS and ACLS cards, and two references with phone numbers.</p>
+        <p>Your prep guide has a tip for each step, practice questions you can answer out loud, questions to ask them, and a checklist.</p>
+        <div className="ct-row"><Link className={`ct-btn ${status === "interview" ? "" : "ct-ghost"}`} href={`/nurse/${r.slug}/prep`}>Open your prep guide</Link></div>
       </section>
     </div>
   );

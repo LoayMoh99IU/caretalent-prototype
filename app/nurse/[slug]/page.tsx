@@ -36,6 +36,7 @@ export default function RolePage({ params }: { params: { slug: string } }) {
         <section className="ct-section">
           <h2>What the interview looks like</h2>
           <ol className="ct-steps">{r.interview.map((s) => <li key={s}>{s}</li>)}</ol>
+          <p><Link href={`/nurse/${r.slug}/prep`}>Get ready for this interview</Link></p>
         </section>
         <RoleSkills slug={r.slug} />
         <section className="ct-section">
