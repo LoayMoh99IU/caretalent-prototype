@@ -183,8 +183,13 @@ export type Store = {
   mineId: string | null; // id of the application the visitor sent from the nurse side
   mineSource: Board | null;
   arrivedFrom: Board | null; // job board whose tracked link brought the visitor here
+  videos: string[]; // roles whose page shows the day-in-the-life video
+  guides: Record<string, SentGuide>; // short guides sent before an interview, by application id
 };
-const EMPTY: Store = { approved: false, mineId: null, mineSource: null, arrivedFrom: null };
+// These two are kept in this browser only: they show up on the nurse side of the same browser, not on another device.
+export type SentGuide = { guide: string; read: boolean; sample?: boolean }; // sample: filled in by the prototype, not picked by a recruiter
+
+const EMPTY: Store = { approved: false, mineId: null, mineSource: null, arrivedFrom: null, videos: ["icu-night-rn", "ed-rn"], guides: {} };
 
 export function load(): Store {
   if (typeof window === "undefined") return EMPTY;
@@ -198,6 +203,10 @@ export function save(patch: Partial<Store>) {
   const next = { ...load(), ...patch };
   window.localStorage.setItem(KEY, JSON.stringify(next));
   return next;
+}
+export function sendGuide(id: string, guide: SentGuide | null) {
+  const { [id]: _old, ...rest } = load().guides;
+  return save({ guides: guide ? { ...rest, [id]: guide } : rest });
 }
 export function reset() {
   window.localStorage.removeItem(KEY);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NurseShell } from "@/components/proto/Shell";
 import RoleSkills from "@/components/proto/RoleSkills";
+import ShiftVideo from "@/components/proto/ShiftVideo";
 import SourceTracker from "@/components/proto/SourceTracker";
 import { HOSPITAL, ROLES, jobPosting, pay, roleBySlug } from "@/lib/demo";
 
@@ -33,6 +34,7 @@ export default function RolePage({ params }: { params: { slug: string } }) {
           <h2>A shift on this unit</h2>
           {r.night.map((p) => <p key={p}>{p}</p>)}
         </section>
+        <ShiftVideo slug={r.slug} title={`A shift as ${r.title}`} />
         <section className="ct-section">
           <h2>What the interview looks like</h2>
           <ol className="ct-steps">{r.interview.map((s) => <li key={s}>{s}</li>)}</ol>

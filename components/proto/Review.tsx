@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { load, pay, roleBySlug, save } from "@/lib/demo";
+import { load, pay, reset, roleBySlug, save } from "@/lib/demo";
 import { resetSamples, saveReview } from "@/lib/protoDb";
 
 const OPEN = [
@@ -32,7 +32,8 @@ export default function Review() {
       setError("The sample applicants couldn't be reset just now. Check your connection and try again.");
       return;
     }
-    save({ approved: false, mineId: null, mineSource: null, arrivedFrom: null });
+    reset();
+    window.dispatchEvent(new Event("ct-reset"));
     setApproved(false); setDone({}); setValues({}); setNote(""); setResetting(false);
   }
   useEffect(() => setApproved(load().approved), []);

@@ -4,7 +4,7 @@
 // The rules are plain counting, with no AI: a role lists the skills its unit uses, and the page says how
 // many of them the nurse ticked. A nurse's answers stay in this browser and never reach the hospital.
 // The hospital, roles and tips are sample content. Course facts were checked on Dec 30, 2026 (see the doc).
-import { Role } from "./demo";
+import { HOSPITAL, Role } from "./demo";
 
 export const SKILLS = {
   vent: "Ventilator care",
@@ -270,22 +270,25 @@ export const GUIDES: Guide[] = [
 export const guideFor = (s: string) => GUIDES.find((g) => g.skill === s);
 
 // ---- interview prep ------------------------------------------------------------
-export type Question = { q: string; listen: string; build: string };
+export type Question = { q: string; listen: string; build: string; sample: string };
 const SHARED: Question[] = [
   {
     q: "Tell us about a patient whose condition changed quickly on your shift. What did you notice first, and what did you do?",
     listen: "That you notice early, act, and call for help at the right time.",
     build: "Say what looked different, who you called and when, and how it ended.",
+    sample: "A patient who had been chatting went quiet and was breathing faster. I stayed in the room, called the charge nurse, and gave the doctor a short summary. We moved them to a higher level of care that hour. Now I say it out loud as soon as something feels off.",
   },
   {
     q: "Two patients need you at the same moment. How do you decide?",
     listen: "A clear reason for who comes first, and that you ask for help.",
     build: "Pick a real shift. Say what each patient needed, what you did first and what you handed to someone else.",
+    sample: "One patient was dizzy and trying to get up, and another was due for pain medicine. I went to the first one, because a fall couldn't wait. I asked a colleague to tell the second I'd be ten minutes, and I was.",
   },
   {
     q: "Tell us about a time you disagreed with a colleague about a patient's care.",
     listen: "That you speak up, stay respectful and keep the patient first.",
     build: "Say what worried you, the words you used, and what you both decided.",
+    sample: "I thought a patient wasn't ready to go home. I told the doctor what I'd seen that morning and asked if we could check once more. We kept them one more night. We both felt fine about how we talked it through.",
   },
 ];
 export type Prep = { tips: string[]; questions: Question[]; ask: string[] };
@@ -302,12 +305,14 @@ export const PREP: Record<string, Prep> = {
         q: "It's 3 AM and a patient on a ventilator starts to get worse. Walk us through your first few minutes.",
         listen: "A calm order: you look at the patient, call the right people and keep the family informed.",
         build: "Say what you'd look at first, when you'd call the respiratory therapist and the intensivist, and what you'd tell the family.",
+        sample: "I'd go to the bedside and look at the patient before the screens, and call for help right away. I'd ask the respiratory therapist to come, tell the intensivist what changed and when, and follow the unit's protocol. Once things were steady, I'd call the family.",
       },
       ...SHARED,
       {
         q: "What do you need from a charge nurse on a hard night?",
         listen: "That you know your limits and ask before it's too late.",
         build: "Name one or two things, such as a second pair of hands or a break, and a night when it helped.",
+        sample: "A second pair of hands early on. One night I had two sick patients, and my charge nurse took an admission so I could stay with them. I try to ask before I'm behind.",
       },
     ],
     ask: [
@@ -328,12 +333,14 @@ export const PREP: Record<string, Prep> = {
         q: "Your four rooms are full and a trauma patient is five minutes away. What do you do?",
         listen: "That you look over your patients, hand off clearly and tell the charge nurse what you need.",
         build: "Say who you'd check first, what you'd hand to the tech or another nurse, and what you'd say to the charge nurse.",
+        sample: "I'd look in on my four rooms and tell the charge nurse who worries me most. I'd ask a colleague to watch that room and the tech to repeat vital signs on the others. Then I'd go to the trauma bay knowing they're covered.",
       },
       ...SHARED,
       {
         q: "How do you calm someone who's angry about waiting?",
         listen: "Patience, honest answers and knowing when to get help.",
         build: "Use a real moment. Say what you heard, what you told them, and what changed.",
+        sample: "A father had waited three hours with his son. I sat down, said the wait was long, and told him what we were waiting for and when I'd be back. I came back when I said I would, and he thanked me.",
       },
     ],
     ask: [
@@ -354,12 +361,14 @@ export const PREP: Record<string, Prep> = {
         q: "You've just taken report on five patients. How do you plan your night?",
         listen: "A plan you can change: who you see first and why, and what can wait.",
         build: "Walk through your first two hours, then say what you'd do if an admission came in.",
+        sample: "I'd see the patient I'm most worried about first, then everyone else before the 10 PM meds. I'd group my tasks by room. If an admission came, I'd ask the tech to start the basics and tell the charge nurse what I'm moving to later.",
       },
       ...SHARED,
       {
         q: "A patient's pain isn't better after what you've given. What next?",
         listen: "That you go back and check, believe the patient, and call the provider.",
         build: "Say how you'd check on the patient again, what you'd tell the provider, and how you'd explain it to the patient.",
+        sample: "I'd go back and ask where it hurts now and whether it feels different. I'd call the provider with what I gave, when, and what changed. Then I'd tell the patient what we're doing and when I'll be back.",
       },
     ],
     ask: [
@@ -378,6 +387,87 @@ export const CHECKLIST: { id: string; text: string }[] = [
   { id: "papers", text: "Gather your license number, BLS and any other cards, and two references with phone numbers." },
   { id: "ask", text: "Pick two questions to ask them." },
 ];
+
+// Short guides a recruiter can send one applicant before an interview. Strong candidates may get none.
+export type SentPage = { id: string; title: string; lead: string; parts: { title: string; items: string[] }[] };
+export const SENT_PAGES: SentPage[] = [
+  {
+    id: "new-grad", title: "Your first nursing interview",
+    lead: "You don't need years of stories. They know you're new, and they want to see how you learn and when you ask for help.",
+    parts: [
+      { title: "What they'd like to hear", items: ["Why this unit, in one or two sentences.", "A clinical rotation that taught you something, and what you'd do differently now.", "How you ask for help when you're unsure."] },
+      { title: "What to ask", items: ["How long is orientation, and who decides when I'm ready to be on my own?", "Will I have the same preceptor?", "How many new graduates started last year, and how are they doing?"] },
+      { title: "On the day", items: ["Join or arrive ten minutes early.", "It's fine to pause and think before you answer.", "If you can't make it, call. They can often find another time."] },
+    ],
+  },
+  {
+    id: "hospice", title: "Caring for hospice patients",
+    lead: "Hospice is for people with a terminal illness, usually when a doctor expects six months or less. The goal is comfort and quality of life, not a cure.",
+    parts: [
+      { title: "What the work is like", items: ["You care for the family as well as the patient.", "You work with doctors, social workers, spiritual advisors and volunteers.", "Care can be at home, in a nursing home, in a hospital or in a hospice center.", "Patients you know well will die. Ask how the team looks after each other."] },
+      { title: "Before the interview", items: ["Think of a time you comforted someone when nothing could be fixed.", "Be honest about how you feel about death. They'd rather hear it now.", "Leave out names and details that could identify a patient."] },
+      { title: "What to ask", items: ["How many patients would I have, and how often would I see each one?", "Who do I call at night when a family needs help?", "What support is there after a hard week?"] },
+    ],
+  },
+];
+export type Sendable = { id: string; label: string; href: (slug: string) => string; why: string };
+export const SENDABLE: Sendable[] = [
+  { id: "role", label: "How we interview for this role", href: (slug) => `/nurse/${slug}/prep`, why: "The steps, practice questions and a checklist." },
+  { id: "new-grad", label: "Your first nursing interview", href: () => "/nurse/guides/new-grad", why: "For nurses who are just starting." },
+  { id: "hospice", label: "Caring for hospice patients", href: () => "/nurse/guides/hospice", why: "What the work is like, and what to think about first." },
+  { id: "teams", label: "Joining an interview on Teams", href: () => "/nurse/toolkit/teams", why: "How to accept the invite and test your sound." },
+];
+export const sendable = (id: string) => SENDABLE.find((g) => g.id === id);
+export const SAMPLE_GUIDE: Record<string, string> = { "icu-night-rn": "hospice", "ed-rn": "new-grad", "med-surg-night-rn": "teams" }; // what each new application starts with, marked as a sample
+
+// ---- the commitment form ----------------------------------------------------------
+// Both sides say yes to the basics before the nurse fills anything in. It isn't a contract.
+export const HOSPITAL_PROMISES = [
+  "An answer within 24 hours of your application, and after every step.",
+  "An offer inside the pay range above.",
+  "No change to the shift or weekends without asking you first.",
+];
+export function jobTerms(r: Role): { id: string; label: string; text: string }[] {
+  return [
+    { id: "pay", label: "Pay", text: `$${r.payMin} to $${r.payMax} an hour, based on your years of experience.` },
+    { id: "location", label: "Location", text: `${HOSPITAL.name}, ${HOSPITAL.city}, ${HOSPITAL.state}. All shifts are on site.` },
+    { id: "schedule", label: "Schedule", text: r.shift },
+  ];
+}
+
+// ---- day-in-the-life video ----------------------------------------------------------
+// There's no footage: each video is a sample storyboard, which is also the list of what to film.
+export type Scene = { time: string; title: string; text: string; icon: "talk" | "walk" | "care" | "bed" | "break" | "sun" };
+export const VIDEOS: Record<string, Scene[]> = {
+  "icu-night-rn": [
+    { time: "7 PM", title: "Handoff", text: "The day nurse walks you through your two patients at the bedside.", icon: "talk" },
+    { time: "9 PM", title: "Rounds", text: "You go over the night's plan with the intensivist.", icon: "walk" },
+    { time: "11 PM", title: "Meds and checks", text: "You give meds, adjust drips and check on both rooms.", icon: "care" },
+    { time: "2 AM", title: "A new patient", text: "Someone comes up from the emergency department. The team helps you settle them in.", icon: "bed" },
+    { time: "3:30 AM", title: "Your break", text: "The charge nurse covers your patients while you eat.", icon: "break" },
+    { time: "7 AM", title: "Going home", text: "You hand off to the day nurse and leave.", icon: "sun" },
+  ],
+  "ed-rn": [
+    { time: "Start", title: "Huddle", text: "The team meets at the charge desk, and you get four rooms.", icon: "talk" },
+    { time: "Hour 1", title: "Your rooms", text: "You see each patient and sort out who can't wait.", icon: "walk" },
+    { time: "Hour 4", title: "Trauma bay", text: "A trauma comes in. Everyone has a job, and a colleague watches your rooms.", icon: "bed" },
+    { time: "Hour 6", title: "Your break", text: "The float nurse covers you.", icon: "break" },
+    { time: "Hour 8", title: "Families", text: "You explain the wait, the tests and what comes next.", icon: "care" },
+    { time: "Hour 12", title: "Going home", text: "You hand off at the bedside and leave.", icon: "sun" },
+  ],
+  "med-surg-night-rn": [
+    { time: "7 PM", title: "Report", text: "You take report on five patients.", icon: "talk" },
+    { time: "8 PM", title: "First round", text: "You see everyone before the 10 PM meds.", icon: "walk" },
+    { time: "11 PM", title: "Post-op checks", text: "Pain control, dressings and getting patients moving safely.", icon: "care" },
+    { time: "1 AM", title: "An admission", text: "One new patient arrives. A tech helps you settle them in.", icon: "bed" },
+    { time: "3 AM", title: "Your break", text: "The charge nurse has no patients of their own, so they can cover you.", icon: "break" },
+    { time: "7 AM", title: "Going home", text: "Morning labs are done, and you hand off.", icon: "sun" },
+  ],
+};
+
+// ---- samples, so every screen can be seen filled in ------------------------------------
+export const SAMPLE_PROFILE: Profile = { unit: "medsurg", years: "3to5", skills: ["postop", "pain", "wound", "prioritize", "handoff", "discharge", "family", "ehr", "precept"], goal: "off", wants: ["days", "weekends"] };
+export const SAMPLE_RESUME = "Hi, I'm Jamie, and I'm licensed in Indiana. I've worked nights on a 30-bed med-surg unit for four years, mostly with patients after surgery. I'm good at keeping five patients on track and at explaining things to families. Last winter I trained two new nurses. I'm looking for an ICU that will teach me, with every third weekend at most.";
 
 // ---- voice and video resume -----------------------------------------------------
 export const RESUME_SECONDS = 180;
