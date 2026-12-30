@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Applicant, NEXT, STATUS_LABEL, Status, load, roleBySlug } from "@/lib/demo";
+import { Applicant, NEXT, STATUS_LABEL, SentGuide, Status, load, roleBySlug, sendGuide } from "@/lib/demo";
+import { SENDABLE, sendable } from "@/lib/nurse";
 import { listApplicants, setStatus as saveStatus } from "@/lib/protoDb";
 
 export default function Applicants() {
   const [list, setList] = useState<Applicant[] | null>(null);
   const [error, setError] = useState("");
+  const [guides, setGuides] = useState<Record<string, SentGuide>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -18,6 +20,7 @@ export default function Applicants() {
       const rows = await listApplicants(load().mineId);
       const held = pending.current?.id;
       setList(held ? rows.map((x) => (x.id === held ? { ...x, status: "rejected" } : x)) : rows);
+      setGuides(load().guides);
       setError("");
     }
     catch { setError("We couldn't load applicants just now. Refresh to try again."); }
@@ -39,6 +42,15 @@ export default function Applicants() {
 
   if (!list) return <p className="ct-muted" role={error ? "alert" : undefined}>{error || "Loading…"}</p>;
   const hasMine = list.some((a) => a.mine);
+
+  async function send(a: Applicant, id: string) {
+    if (timer.current) clearTimeout(timer.current);
+    await commitRejection();
+    const first = a.name.split(" ")[0];
+    setGuides(sendGuide(a.id, id ? { guide: id, read: false } : null).guides);
+    setToast({ text: id ? `"${sendable(id)?.label}" sent to ${first}.` : `Guide taken back from ${first}'s page.` });
+    timer.current = setTimeout(() => setToast(null), 10000);
+  }
 
   async function commitRejection() {
     const p = pending.current;
@@ -91,7 +103,7 @@ export default function Applicants() {
       {error && <p className="ct-small ct-muted" role="alert">{error}</p>}
       <div className="ct-tablewrap ct-card">
         <table className="ct-table ct-left">
-          <thead><tr><th scope="col">Applicant</th><th scope="col">Role</th><th scope="col">Source</th><th scope="col">Fit</th><th scope="col">Status</th><th scope="col">Change status</th></tr></thead>
+          <thead><tr><th scope="col">Applicant</th><th scope="col">Role</th><th scope="col">Source</th><th scope="col">Fit</th><th scope="col">Status</th><th scope="col">Change status</th><th scope="col">Prep guide</th></tr></thead>
           <tbody>
             {list.map((a) => (
               <tr key={a.id} className={a.mine ? "ct-mine" : ""}>
@@ -107,11 +119,21 @@ export default function Applicants() {
                     ))}
                   </div>
                 </td>
+                <td>
+                  <label className="ct-field"><span className="ct-sr">Prep guide for {a.name}</span>
+                    <select value={guides[a.id]?.guide ?? ""} disabled={NEXT[a.status].length === 0} onChange={(e) => send(a, e.target.value)}>
+                      <option value="">None</option>
+                      {SENDABLE.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+                    </select>
+                  </label>
+                  {guides[a.id] && <span className="ct-small ct-muted">{guides[a.id].read ? "Read" : "Not read yet"}{guides[a.id].sample ? " · sample pick" : ""}</span>}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="ct-small ct-muted">A prep guide is a short read you can send one applicant before the interview, such as a new graduate. Strong candidates may not need one. In this prototype it reaches the nurse&apos;s page in this browser only.</p>
       {!hasMine && <p className="ct-small ct-muted">Tip: <Link href="/nurse/icu-night-rn">apply as a nurse</Link> and you&apos;ll appear at the top of this list.</p>}
       <div className="ct-toast" role="status" aria-live="polite">
         {toast ? <><span>{toast.text}</span>{toast.undo ? <button type="button" className="ct-link" onClick={toast.undo}>Undo</button> : null}</> : null}

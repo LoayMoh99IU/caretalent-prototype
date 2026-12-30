@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { NurseShell } from "@/components/proto/Shell";
-import { GUIDES, SKILLS } from "@/lib/nurse";
+import { GUIDES, SENT_PAGES, SKILLS } from "@/lib/nurse";
 
 export default function Toolkit() {
   return (
@@ -22,6 +22,10 @@ export default function Toolkit() {
           </li>
         ))}
       </ul>
+      <section className="ct-section">
+        <h2>Guides a hospital may send you</h2>
+        <ul className="ct-bullets">{SENT_PAGES.map((g) => <li key={g.id}><Link href={`/nurse/guides/${g.id}`}>{g.title}</Link></li>)}</ul>
+      </section>
       <p className="ct-small ct-muted">Career tips only, not clinical training. Your hospital&apos;s policies come first.</p>
     </NurseShell>
   );
