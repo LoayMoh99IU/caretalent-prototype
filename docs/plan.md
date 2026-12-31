@@ -18,7 +18,7 @@ Anything marked **TBD** is undecided. Agents must not fill it in; they ask.
 | C6 | Staging, production, Sentry and Supabase Pro only after a build decision and a first partner | Dec 11 call; Q91, Q95 |
 | C7 | Brand tokens come from the CareTalent AI brand guidelines | Q41 |
 
-**Dec 30, 2026, Loay's request:** the clickable prototype gets eight nurse features ahead of the Jan 12 decision: roles from your skills with a career toolkit, voice or video resume, interview prep, a commitment form, a day-in-the-life video, assigned prep guides, and talking instead of typing. They're for showing on nurse calls and live in the prototype only. The product scope in §2 hasn't changed, and §2.3 still holds: nothing here uses AI, scores a nurse or stores media. See `nurse-features.md`.
+**Dec 30, 2026, Loay's request:** the clickable prototype gets eight nurse features ahead of the Jan 12 decision: roles from your skills with a career toolkit, voice or video resume, interview prep, a commitment form, a day-in-the-life video, assigned prep guides, and talking instead of typing. They're for showing on nurse calls and live in the prototype only. The product scope in §2 hasn't changed, and §2.3 still holds: nothing here uses AI, scores a nurse or stores media. After the first nurse call the same day, three small additions followed on the same terms: a typical day in the hospital's other jobs, what a role asks of your time, and who you'd report to. See `nurse-features.md`.
 
 ## 1. Goals and metrics
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NurseShell } from "@/components/proto/Shell";
 import RoleSkills from "@/components/proto/RoleSkills";
+import RoleTime, { PayNote } from "@/components/proto/RoleTime";
 import ShiftVideo from "@/components/proto/ShiftVideo";
 import SourceTracker from "@/components/proto/SourceTracker";
 import { HOSPITAL, ROLES, jobPosting, pay, roleBySlug } from "@/lib/demo";
@@ -22,7 +23,7 @@ export default function RolePage({ params }: { params: { slug: string } }) {
         <section className="ct-pay ct-navy" aria-label="Pay">
           <span className="ct-label">Pay</span>
           <span className="ct-pay-value">{pay(r)}</span>
-          <span className="ct-muted ct-small">Based on years of experience. Night and weekend differentials are confirmed at offer.</span>
+          <span className="ct-muted ct-small">Based on years of experience. <PayNote slug={r.slug} /></span>
         </section>
         <section className="ct-card ct-facts" aria-label="Role at a glance">
           <div><h2 className="ct-label">Shift</h2><p>{r.shift}</p></div>
@@ -35,6 +36,16 @@ export default function RolePage({ params }: { params: { slug: string } }) {
           {r.night.map((p) => <p key={p}>{p}</p>)}
         </section>
         <ShiftVideo slug={r.slug} title={`A shift as ${r.title}`} />
+        <section className="ct-section">
+          <h2>What it asks of your time</h2>
+          <RoleTime slug={r.slug} />
+        </section>
+        <section className="ct-section">
+          <h2>Who you&apos;d report to</h2>
+          <p>{r.lead.boss}</p>
+          <h3>How the team works</h3>
+          <p>{r.lead.team}</p>
+        </section>
         <section className="ct-section">
           <h2>What the interview looks like</h2>
           <ol className="ct-steps">{r.interview.map((s) => <li key={s}>{s}</li>)}</ol>

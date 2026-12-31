@@ -124,15 +124,113 @@ export function rankRoles(roles: Role[], p: Profile) {
 
 // ---- other jobs in the same hospital -------------------------------------------
 // Jobs away from the open roles list, in the same made-up hospital, that a nurse may not know about.
+// Each says what a day is like, how it feels next to bedside, and what people don't expect (/nurse/jobs).
+// The days are samples and no nurse in these jobs has checked them yet.
 // The database takes applications for the three open roles only, so nobody can apply to these here.
-export type Path = { id: string; title: string; what: string; schedule: string; skills: SkillId[]; bedside: boolean; stepUp: boolean };
-export const PATHS: Path[] = [
-  { id: "charge", title: "Charge nurse", what: "Runs the shift: assignments, admissions and backup for the team.", schedule: "Same shifts as the unit, every third weekend.", skills: ["prioritize", "handoff", "rapid", "precept", "charge"], bedside: true, stepUp: true },
-  { id: "manager", title: "Nurse manager", what: "Leads a unit: hiring, schedules, budget and quality.", schedule: "Weekdays, and on call by phone one week in four.", skills: ["charge", "precept", "family", "sheets", "teams", "ai"], bedside: false, stepUp: true },
-  { id: "case", title: "Case manager", what: "Plans safe discharges and lines up the care that comes after.", schedule: "Weekdays, and one weekend in eight.", skills: ["discharge", "family", "older", "ehr", "teams"], bedside: false, stepUp: false },
-  { id: "educator", title: "Nurse educator", what: "Trains new nurses and keeps the team's skills current.", schedule: "Weekdays, with some evenings for night staff.", skills: ["precept", "handoff", "rapid", "teams", "ehr"], bedside: false, stepUp: true },
-  { id: "informatics", title: "Informatics nurse", what: "Makes charting and other systems work for the people who use them.", schedule: "Weekdays.", skills: ["ehr", "precept", "sheets", "teams", "ai"], bedside: false, stepUp: false },
+export type Path = {
+  id: string; title: string; what: string; schedule: string; skills: SkillId[]; bedside: boolean; stepUp: boolean;
+  day: { time: string; text: string }[];
+  feel: { pace: string; head: string; people: string };
+  surprise: string[];
+};
+export const FEEL: { id: keyof Path["feel"]; label: string }[] = [
+  { id: "pace", label: "Pace" },
+  { id: "head", label: "How you think" },
+  { id: "people", label: "Time with people" },
 ];
+export const PATHS: Path[] = [
+  {
+    id: "charge", title: "Charge nurse", what: "Runs the shift: assignments, admissions and backup for the team.", schedule: "Same shifts and weekends as the unit.", skills: ["prioritize", "handoff", "rapid", "precept", "charge"], bedside: true, stepUp: true,
+    day: [
+      { time: "Start", text: "You hear what the last shift is worried about, then split the patients between the nurses." },
+      { time: "First hours", text: "You find beds for admissions, join rounds and help whoever is falling behind." },
+      { time: "Midway", text: "You cover breaks, talk to an upset family and stand by a nurse whose patient is getting worse." },
+      { time: "End", text: "You plan staffing for the next shift and hand over the whole unit." },
+    ],
+    feel: {
+      pace: "Just as fast, but the interruptions are about the whole unit, not your own patients.",
+      head: "You decide who goes where, often before you have all the facts.",
+      people: "More time with nurses, doctors and bed managers than with any one patient.",
+    },
+    surprise: ["You may still take patients when the unit is short.", "You lead people who were your peers last week."],
+  },
+  {
+    id: "manager", title: "Nurse manager", what: "Leads a unit: hiring, schedules, budget and quality.", schedule: "Weekdays, and on call by phone one week in four.", skills: ["charge", "precept", "family", "sheets", "teams", "ai"], bedside: false, stepUp: true,
+    day: [
+      { time: "8 AM", text: "You walk the unit, then join the hospital's morning call." },
+      { time: "10 AM", text: "An interview, a schedule with two holes in it and a full inbox." },
+      { time: "1 PM", text: "Meetings about the budget and the unit's quality numbers." },
+      { time: "4 PM", text: "A hard talk with one nurse and a thank-you to another, before the night team comes in." },
+    ],
+    feel: {
+      pace: "Meetings back to back, broken up by whatever went wrong that day.",
+      head: "People, numbers and plans. Problems take weeks to fix, not minutes.",
+      people: "Your staff come first. You can go days without caring for a patient.",
+    },
+    surprise: ["Some nights you answer the phone at home.", "A lot of the day is email and spreadsheets."],
+  },
+  {
+    id: "case", title: "Case manager", what: "Plans safe discharges and lines up the care that comes after.", schedule: "Weekdays, and one weekend in eight.", skills: ["discharge", "family", "older", "ehr", "teams"], bedside: false, stepUp: false,
+    day: [
+      { time: "8 AM", text: "You read charts and work out who could go home in the next two days." },
+      { time: "10 AM", text: "Rounds with doctors, social workers and therapists. You speak up for what happens after the hospital." },
+      { time: "1 PM", text: "Calls with insurers, nursing homes and equipment companies." },
+      { time: "3 PM", text: "You sit down with a family and go through how things will work at home." },
+    ],
+    feel: {
+      pace: "Steadier, with deadlines instead of alarms.",
+      head: "You read, compare and negotiate, and you think days ahead.",
+      people: "Longer talks with patients and families, and no hands-on care.",
+    },
+    surprise: ["You can spend hours on the phone, much of it on hold.", "A plan you built for days can fall through in an hour."],
+  },
+  {
+    id: "clinic", title: "Clinic nurse", what: "Sees patients who come in for planned visits, and helps them between visits.", schedule: "Weekdays, 8 AM to 5 PM.", skills: ["family", "ehr", "iv", "prioritize", "teams"], bedside: false, stepUp: false,
+    day: [
+      { time: "8 AM", text: "You get the rooms ready and look over who's coming in." },
+      { time: "9 AM", text: "A new patient every 20 minutes: vital signs, questions, a blood draw or an injection." },
+      { time: "1 PM", text: "You call people back about results and refills." },
+      { time: "3 PM", text: "You sit with someone who has a new diagnosis and go through what to do at home." },
+    ],
+    feel: {
+      pace: "Short visits, one after another, and the day usually ends on time.",
+      head: "Less about the next ten minutes, more about the next six months.",
+      people: "You see the same patients again, and you teach far more.",
+    },
+    surprise: ["Calls and messages can take half the day.", "You see fewer emergencies, so some skills fade unless you keep them up."],
+  },
+  {
+    id: "educator", title: "Nurse educator", what: "Trains new nurses and keeps the team's skills current.", schedule: "Weekdays, with some evenings for night staff.", skills: ["precept", "handoff", "rapid", "teams", "ehr"], bedside: false, stepUp: true,
+    day: [
+      { time: "8 AM", text: "You check on new nurses and their preceptors on the units." },
+      { time: "10 AM", text: "You teach a class for 12 nurses." },
+      { time: "1 PM", text: "You rewrite a lesson because a policy changed." },
+      { time: "3 PM", text: "You watch a nurse practice a new skill and sign it off." },
+    ],
+    feel: {
+      pace: "Planned ahead, with busy weeks when a new group starts.",
+      head: "You break down things you do without thinking, so someone else can learn them.",
+      people: "You help patients through the nurses you teach.",
+    },
+    surprise: ["Some classes are at 6 AM or in the evening.", "Much of the job is preparing, keeping records and reminding people to finish."],
+  },
+  {
+    id: "informatics", title: "Informatics nurse", what: "Makes charting and other systems work for the people who use them.", schedule: "Weekdays, and a few launch weekends a year.", skills: ["ehr", "precept", "sheets", "teams", "ai"], bedside: false, stepUp: false,
+    day: [
+      { time: "8 AM", text: "You read what nurses reported about the charting system overnight." },
+      { time: "10 AM", text: "You sit with a nurse on the unit and watch where the screens slow them down." },
+      { time: "1 PM", text: "You test a change with the software team." },
+      { time: "3 PM", text: "You show a unit what will look different tomorrow." },
+    ],
+    feel: {
+      pace: "Project work, mostly at a desk. Quiet weeks, then a busy one when something new goes live.",
+      head: "You look for patterns and ask why a step is there at all.",
+      people: "Nurses on one side, software people on the other, and you translate.",
+    },
+    surprise: ["When a system goes live, you may work early, late or on a weekend.", "A change that looks like a minute's work can take months to approve."],
+  },
+];
+export const pathById = (id: string) => PATHS.find((p) => p.id === id);
 export function suggestPaths(p: Profile) {
   const fits = (x: Path) => (p.goal === "off" && !x.bedside) || (p.goal === "lead" && x.stepUp);
   return PATHS.filter((x) => p.goal !== "off" || !x.bedside)
@@ -317,9 +415,9 @@ export const PREP: Record<string, Prep> = {
     ],
     ask: [
       "How often does a nurse here take three patients?",
-      "Which weekends would I work, and how far ahead is the schedule posted?",
-      "How long is orientation, and will I have one preceptor?",
-      "How often do nurses float to other units?",
+      "Which weekends would I work first?",
+      "Who decides when I'm ready to be on my own?",
+      "What do new nurses here find hardest in their first month?",
     ],
   },
   "ed-rn": {
@@ -374,7 +472,7 @@ export const PREP: Record<string, Prep> = {
     ask: [
       "How often do nurses take a sixth patient?",
       "How many techs are on at night, and what happens when one calls out?",
-      "Which weekends would I work, and how far ahead is the schedule posted?",
+      "Which weekends would I work first?",
       "Where have nurses from this unit moved on to?",
     ],
   },
@@ -432,6 +530,7 @@ export function jobTerms(r: Role): { id: string; label: string; text: string }[]
     { id: "pay", label: "Pay", text: `$${r.payMin} to $${r.payMax} an hour, based on your years of experience.` },
     { id: "location", label: "Location", text: `${HOSPITAL.name}, ${HOSPITAL.city}, ${HOSPITAL.state}. All shifts are on site.` },
     { id: "schedule", label: "Schedule", text: r.shift },
+    ...r.time.filter((t) => t.id === "oncall").map((t) => ({ id: "on call", label: t.label, text: t.text })),
   ];
 }
 

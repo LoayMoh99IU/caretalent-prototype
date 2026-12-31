@@ -21,6 +21,8 @@ export type Role = {
   ratio: string;
   team: string;
   night: string[];
+  time: { id: string; label: string; text: string }[]; // what the job asks of your time, beyond the shift
+  lead: { boss: string; team: string }; // who you'd report to and how the team works: a role and a background, never a name
   interview: string[];
   fit: Fit[];
   baseline: number; // qualified applicants a month before CareTalent, from the hospital's own numbers
@@ -41,6 +43,17 @@ export const ROLES: Role[] = [
       "You round with the intensivist around 9 PM, give meds and do assessments through the night, and help admit patients from the emergency department.",
       "You hand off at 7 AM. The charge nurse covers your break.",
     ],
+    time: [
+      { id: "start", label: "Start time", text: "7 PM. You can arrange a 7:30 PM start with the manager, and the charge nurse takes your handoff." },
+      { id: "off", label: "Time off", text: "24 paid days in your first year. The schedule is posted 6 weeks ahead, and you can swap shifts." },
+      { id: "holiday", label: "Holidays", text: "You work every other major holiday." },
+      { id: "float", label: "Floating", text: "To step-down only, about once a month." },
+      { id: "oncall", label: "On call and travel", text: "None. When your shift ends, you're off." },
+    ],
+    lead: {
+      boss: "The ICU nurse manager, who has led this unit for five years and worked nights here before that. You'd meet in the interview. On your shift, you'd go to the charge nurse first.",
+      team: "Quiet and close. Half the nurses have been here more than three years, and the charge nurse checks in with everyone around 2 AM. New nurses keep one preceptor for their first 10 weeks.",
+    },
     interview: [
       "A 20-minute phone call with the recruiter about your experience and schedule.",
       "A 45-minute meeting with the ICU nurse manager and a charge nurse, including two patient scenarios.",
@@ -68,6 +81,17 @@ export const ROLES: Role[] = [
       "Most shifts mix chest pain, falls and abdominal pain, with one or two trauma activations.",
       "You hand off at the bedside, and a float nurse covers breaks.",
     ],
+    time: [
+      { id: "start", label: "Start time", text: "7 AM or 11 AM. You find out which one with your schedule, not the day before." },
+      { id: "off", label: "Time off", text: "22 paid days in your first year. The schedule is posted 4 weeks ahead. Time off in July and December goes by turns." },
+      { id: "holiday", label: "Holidays", text: "You work three of the six major holidays." },
+      { id: "float", label: "Floating", text: "None. You stay in the emergency department." },
+      { id: "oncall", label: "On call and travel", text: "On call from home about once a month, for 12 hours. You'd need to be in within 45 minutes. No travel." },
+    ],
+    lead: {
+      boss: "The emergency department nurse manager, two years in the job after 11 years as an ED nurse. You'd meet in the interview, and they're on the floor most afternoons.",
+      team: "Fast and loud, and people step in without being asked. After a hard case, the team takes five minutes to talk it through.",
+    },
     interview: [
       "A 20-minute call with the recruiter.",
       "A 45-minute meeting with the ED manager and a charge nurse.",
@@ -94,6 +118,17 @@ export const ROLES: Role[] = [
       "Nights are steady: pain control, early mobility and post-op checks, with an admission or two.",
       "You hand off at 7 AM after morning labs.",
     ],
+    time: [
+      { id: "start", label: "Start time", text: "7 PM. Later starts aren't possible on this unit." },
+      { id: "off", label: "Time off", text: "24 paid days in your first year. You pick your own shifts first, 6 weeks ahead, and the manager fills the gaps." },
+      { id: "holiday", label: "Holidays", text: "You work every other major holiday." },
+      { id: "float", label: "Floating", text: "To other medical units, about twice a month." },
+      { id: "oncall", label: "On call and travel", text: "None. When your shift ends, you're off." },
+    ],
+    lead: {
+      boss: "The med-surg nurse manager, new in the job since September. You'd meet in the interview. They work days, so the night charge nurse is the person you'd see most.",
+      team: "A mix of new graduates and nurses with 20 years here. Nights are calmer than days, so people have time to teach.",
+    },
     interview: [
       "A 20-minute call with the recruiter.",
       "A 30-minute meeting with the unit manager.",
@@ -185,11 +220,12 @@ export type Store = {
   arrivedFrom: Board | null; // job board whose tracked link brought the visitor here
   videos: string[]; // roles whose page shows the day-in-the-life video
   guides: Record<string, SentGuide>; // short guides sent before an interview, by application id
+  facts: Record<string, string>; // what the recruiter confirmed on the ICU draft, by item id
 };
-// These two are kept in this browser only: they show up on the nurse side of the same browser, not on another device.
+// These three are kept in this browser only: they show up on the nurse side of the same browser, not on another device.
 export type SentGuide = { guide: string; read: boolean; sample?: boolean }; // sample: filled in by the prototype, not picked by a recruiter
 
-const EMPTY: Store = { approved: false, mineId: null, mineSource: null, arrivedFrom: null, videos: ["icu-night-rn", "ed-rn"], guides: {} };
+const EMPTY: Store = { approved: false, mineId: null, mineSource: null, arrivedFrom: null, videos: ["icu-night-rn", "ed-rn"], guides: {}, facts: {} };
 
 export function load(): Store {
   if (typeof window === "undefined") return EMPTY;
@@ -210,6 +246,25 @@ export function sendGuide(id: string, guide: SentGuide | null) {
 }
 export function reset() {
   window.localStorage.removeItem(KEY);
+}
+
+// "Your time" for a role page. Once a recruiter has approved the ICU draft in this browser, their answers replace the sample ones.
+export const REVIEWED = "icu-night-rn";
+const NOT_OFFERED: Record<string, string> = { holiday: "No holiday rotation.", float: "None. You stay on this unit.", diff: "No night differential.", bonus: "No sign-on bonus." };
+const notOffered = (said: string) => /^(not offered|none|no|n\/a)\.?$/i.test(said);
+export function roleTime(r: Role, store: Store) {
+  if (r.slug !== REVIEWED || !store.approved) return r.time;
+  return r.time.map((t) => {
+    const said = store.facts[t.id];
+    return said ? { ...t, text: notOffered(said) ? NOT_OFFERED[t.id] ?? said : said } : t;
+  });
+}
+export const PAY_NOTE = "Night and weekend differentials are confirmed at offer.";
+export function rolePayNote(r: Role, store: Store) {
+  const { diff, bonus } = store.facts;
+  if (r.slug !== REVIEWED || !store.approved || !diff || !bonus) return PAY_NOTE;
+  const end = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
+  return [notOffered(diff) ? NOT_OFFERED.diff : end(`Night differential: ${diff}`), notOffered(bonus) ? NOT_OFFERED.bonus : end(`Sign-on bonus: ${bonus}`)].join(" ");
 }
 
 // schema.org JobPosting for the public role page (findability, Q27)

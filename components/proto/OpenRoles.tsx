@@ -37,6 +37,13 @@ export default function OpenRoles() {
             <span className="ct-muted">Tell us what you&apos;re good at, and see which roles use it and what you could build. Three quick steps, no account.</span>
           </span>
         </Link>
+        <Link href="/nurse/jobs" className="ct-card ct-role-link">
+          <Tile icon="sun" />
+          <span className="ct-role-text">
+            <span className="ct-role-title">Curious about other nursing jobs?</span>
+            <span className="ct-muted">A typical day as a case manager, clinic nurse and four more, and how each one feels next to bedside.</span>
+          </span>
+        </Link>
         <Link href="/nurse/talk" className="ct-card ct-role-link">
           <Tile icon="mic" />
           <span className="ct-role-text">

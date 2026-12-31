@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { load, pay, reset, roleBySlug, save } from "@/lib/demo";
+import { REVIEWED, load, pay, reset, roleBySlug, save } from "@/lib/demo";
 import { resetSamples, saveReview } from "@/lib/protoDb";
 
 const OPEN = [
   { id: "diff", field: "Pay", label: "Night shift differential" },
   { id: "bonus", field: "Pay", label: "Sign-on bonus" },
-  { id: "holiday", field: "Shift", label: "Holiday rotation" },
-  { id: "float", field: "Unit", label: "Floating to other units" },
+  { id: "holiday", field: "Time", label: "Holiday rotation" },
+  { id: "float", field: "Time", label: "Floating to other units" },
 ];
 
 export default function Review() {
-  const r = roleBySlug("icu-night-rn");
+  const r = roleBySlug(REVIEWED);
   const [values, setValues] = useState<Record<string, string>>({});
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [approved, setApproved] = useState(false);
@@ -44,7 +44,7 @@ export default function Review() {
     setError("");
     try {
       await saveReview(r.slug, OPEN.map((o) => ({ id: o.id, label: o.label, value: (values[o.id] ?? "").trim() })), note);
-      save({ approved: true });
+      save({ approved: true, facts: Object.fromEntries(OPEN.map((o) => [o.id, (values[o.id] ?? "").trim()])) });
       setApproved(true);
     } catch {
       setError("The approval didn't save. Check your connection and try again.");
@@ -85,9 +85,13 @@ export default function Review() {
           <section><h2 className="ct-label">Unit</h2><p>{r.unit}</p></section>
           <section><h2 className="ct-label">Nurse to patient ratio</h2><p>{r.ratio}</p></section>
           <section><h2 className="ct-label">A night on this unit</h2>{r.night.map((p) => <p key={p}>{p}</p>)}</section>
+          {r.time.map((t) => <section key={t.id}><h2 className="ct-label">{t.label}</h2>{OPEN.some((o) => o.id === t.id) ? <p className="ct-muted">{!done[t.id] ? "To confirm" : values[t.id]}</p> : <p>{t.text}</p>}</section>)}
+          <section><h2 className="ct-label">Who you&apos;d report to</h2><p>{r.lead.boss}</p></section>
+          <section><h2 className="ct-label">How the team works</h2><p>{r.lead.team}</p></section>
         </article>
         <aside className="ct-card ct-panel" aria-label="Items to confirm">
           <h2>{left === 0 ? "Everything is confirmed" : `${left} item${left === 1 ? "" : "s"} to confirm`}</h2>
+          <p className="ct-small ct-muted">Your answers show on the nurse page once you approve. Until then, this prototype shows sample ones there.</p>
           <ul className="ct-confirm">
             {OPEN.map((o) => (
               <li key={o.id} className={done[o.id] ? "ct-resolved" : ""}>

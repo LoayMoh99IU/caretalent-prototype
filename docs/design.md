@@ -119,7 +119,7 @@ CareTalent admin (login + 2FA) /admin
 
 Switched off in the MVP: `/feeds/{hospital}.xml`, the pixel slot and the spend CSV import. Their routes exist behind feature flags (`plan.md` §2).
 
-**Nurse pages added to the prototype on Dec 30, 2026** (`nurse-features.md`): `/nurse/match` and `/nurse/talk` (roles from your skills), `/nurse/toolkit/{skill}` (career toolkit), `/nurse/{role}/prep` (interview prep), `/nurse/guides/{guide}` (guides a recruiter can send) and `/nurse/sample` (a sample application). Anything made up for the prototype carries a "Sample" chip, and anything not validated carries "Idea we're testing".
+**Nurse pages added to the prototype on Dec 30, 2026** (`nurse-features.md`): `/nurse/match` and `/nurse/talk` (roles from your skills), `/nurse/jobs/{job}` (a typical day in the hospital's other jobs), `/nurse/toolkit/{skill}` (career toolkit), `/nurse/{role}/prep` (interview prep), `/nurse/guides/{guide}` (guides a recruiter can send) and `/nurse/sample` (a sample application). Anything made up for the prototype carries a "Sample" chip, and anything not validated carries "Idea we're testing".
 
 **The prototype is published as two sites** (`scripts/build-site.sh`). Nurses get the main address: role pages, apply and status, with no link to the recruiter side and no recruiter pages in the build. The team's copy, with the start page, both views and `/v1`, is under `/team`. Nurse pages look the same in both and never link to the recruiter view.
 
@@ -160,7 +160,7 @@ Order (Q25):
 1. Header: hospital logo, role title, location, unit.
 2. Pay block: the range in h2, plus confirmed differentials and bonuses only.
 3. Facts grid: shift and schedule, unit, nurse-to-patient ratio, team on shift. Two columns at 640 px and up.
-4. "A night (or day) on this unit": short paragraphs.
+4. "A night (or day) on this unit": short paragraphs. In the prototype, "What it asks of your time" and "Who you'd report to" follow (Dec 30).
 5. "What the interview looks like": steps and how long each takes.
 6. "Before you apply": the fit questions shown openly, with which one is required.
 7. A sticky apply bar on phones and an inline button on desktop.
